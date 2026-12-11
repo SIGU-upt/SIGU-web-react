@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react"
-import { AlertTriangle, CheckCircle2, Download, RefreshCw, Search } from "lucide-react"
+import { Link } from "react-router-dom"
+import { AlertTriangle, CheckCircle2, Download, RefreshCw, Search, ArrowRight } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -8,10 +9,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { PaginationControls } from "@/components/ui/pagination-controls"
 import { PageHeader } from "@/components/ui/page-header"
-import { downloadCsv } from "@/lib/export-csv"
+import { downloadXlsx } from "@/lib/export-xlsx"
 import type { InscripcionInconsistencia, TipoInconsistencia } from "@/types"
 import api from "@/config/api"
 import { TextoTruncado } from "@/components/ui/texto-truncado"
+import { ListSkeleton } from "@/components/ui/table-skeleton"
 
 const PAGE_SIZE = 20
 
@@ -68,7 +70,7 @@ export function InconsistenciasPage() {
   const pagina = filtradas.slice(startIndex, startIndex + PAGE_SIZE)
 
   const handleExport = () => {
-    downloadCsv("inconsistencias-matricula.csv", filtradas.map((i) => ({
+    downloadXlsx("inconsistencias-matricula.xlsx", filtradas.map((i) => ({
       Alumno: i.nombreCompleto,
       Cédula: i.ci,
       Tipo: TIPO_LABEL[i.tipo],
@@ -92,7 +94,7 @@ export function InconsistenciasPage() {
             </Button>
             <Button variant="outline" onClick={handleExport} disabled={filtradas.length === 0}>
               <Download className="mr-2 h-4 w-4" />
-              Exportar CSV
+              Exportar a Excel
             </Button>
           </>
         }
@@ -148,7 +150,7 @@ export function InconsistenciasPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="text-center py-10 text-muted-foreground">Cargando...</div>
+            <ListSkeleton />
           ) : error ? (
             <div className="text-center py-10 text-destructive">
               No se pudo cargar el listado. Intente actualizar.
@@ -167,12 +169,13 @@ export function InconsistenciasPage() {
                     <TableHead className="font-semibold">Alumno</TableHead>
                     <TableHead className="font-semibold min-w-44">Tipo</TableHead>
                     <TableHead className="font-semibold">Detalle</TableHead>
+                    <TableHead className="font-semibold text-right">Acciones</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {pagina.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
                         Ningún resultado coincide con los filtros.
                       </TableCell>
                     </TableRow>
@@ -187,6 +190,13 @@ export function InconsistenciasPage() {
                         <Badge variant="outline" className="whitespace-normal text-left">{TIPO_LABEL[i.tipo]}</Badge>
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground whitespace-normal">{i.detalle}</TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="sm" asChild>
+                          <Link to={`/matriculas?q=${encodeURIComponent(i.ci)}`}>
+                            Ver matrícula <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                          </Link>
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

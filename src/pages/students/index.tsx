@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from "react"
+import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 import { StudentsTable } from "@/components/tables/students-table"
 import { UserFormModal, type UserFormData } from "@/components/forms/user-form-modal"
@@ -9,6 +10,7 @@ import { opcionesDeSede } from "@/lib/opciones-sede"
 import { ResetPasswordModal } from "@/components/forms/reset-password-modal"
 import { downloadExportedFile } from "@/lib/export"
 import { crearEstudiante } from "@/lib/estudiantes"
+import { CrearPeriodoRapidoModal } from "@/components/forms/crear-periodo-rapido-modal"
 import { getErrorStatus } from "@/lib/errors"
 import { useAuth } from "@/contexts/AuthContext"
 import { Role, type User, type Trayecto, type SedePnf } from "@/types"
@@ -31,6 +33,9 @@ interface StudentRow {
 
 export function StudentsPage() {
   const { user } = useAuth()
+  // Preselecciona la búsqueda cuando se llega desde el buscador global
+  // (ej. "Estudiantes" del buscador → /estudiantes?q=angel).
+  const [searchParams] = useSearchParams()
   const [users, setUsers] = useState<StudentRow[]>([])
   const [loading, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
@@ -38,12 +43,13 @@ export function StudentsPage() {
   const [deletingUser, setDeletingUser] = useState<StudentRow | null>(null)
   const [resettingDeviceUser, setResettingDeviceUser] = useState<StudentRow | null>(null)
   const [resettingPasswordUser, setResettingPasswordUser] = useState<StudentRow | null>(null)
+  const [periodoFaltanteSedePnfId, setPeriodoFaltanteSedePnfId] = useState<string | null>(null)
   const [trayectoOptions, setTrayectoOptions] = useState<Trayecto[]>([])
   const [trayectoFilter, setTrayectoFilter] = useState("")
   const [sedePnfOptions, setSedePnfOptions] = useState<SedePnf[]>([])
   const [sedeFilter, setSedeFilter] = useState("")
   const [pnfFilter, setPnfFilter] = useState("") // guarda un pnfId (global, no una fila sede-PNF)
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? "")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [page, setPage] = useState(1)
   const [meta, setMeta] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 })
@@ -160,7 +166,8 @@ export function StudentsPage() {
   }
 
   const handleCreate = async (data: UserFormData) => {
-    await crearEstudiante(data, user?.sedePnfId)
+    const creado = await crearEstudiante(data, user?.sedePnfId)
+    if (creado.periodoFaltanteSedePnfId) setPeriodoFaltanteSedePnfId(creado.periodoFaltanteSedePnfId)
     await fetchData()
   }
 
@@ -196,7 +203,8 @@ export function StudentsPage() {
           })
         } catch (err) {
           if (getErrorStatus(err) === 404) {
-            toast.warning('Los demás datos se actualizaron, pero no hay un período académico activo para esa sede-PNF, así que el trayecto no cambió. Cree un período activo primero.')
+            toast.warning('Los demás datos se actualizaron, pero no hay un período académico activo para esa sede-PNF, así que el trayecto no cambió.')
+            setPeriodoFaltanteSedePnfId(sedePnfId)
           } else {
             toast.warning('Los demás datos se actualizaron, pero no fue posible cambiar el trayecto. Puede intentarlo de nuevo.')
           }
@@ -286,8 +294,8 @@ export function StudentsPage() {
         open={!!deletingUser}
         onOpenChange={(v) => { if (!v) setDeletingUser(null) }}
         onConfirm={handleDelete}
-        title="Eliminar Estudiante"
-        description={`¿Está seguro de eliminar a ${deletingUser?.name}?`}
+        title="Deshabilitar Estudiante"
+        description={`¿Está seguro de deshabilitar a ${deletingUser?.name}?`}
       />
 
       <ConfirmDeleteModal
@@ -303,6 +311,16 @@ export function StudentsPage() {
       <ResetPasswordModal
         usuario={resettingPasswordUser ? { id: resettingPasswordUser.id, nombre: resettingPasswordUser.name } : null}
         onClose={() => setResettingPasswordUser(null)}
+      />
+
+      <CrearPeriodoRapidoModal
+        open={!!periodoFaltanteSedePnfId}
+        sedePnfId={periodoFaltanteSedePnfId ?? ''}
+        onOpenChange={(v) => { if (!v) setPeriodoFaltanteSedePnfId(null) }}
+        onCreated={() => {
+          setPeriodoFaltanteSedePnfId(null)
+          toast.success('Período creado. Edite al estudiante de nuevo para matricularlo.')
+        }}
       />
     </div>
   )

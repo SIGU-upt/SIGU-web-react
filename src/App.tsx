@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from '@/contexts/AuthContext'
+import { BreadcrumbProvider } from '@/contexts/BreadcrumbContext'
 import { PrivateRoute } from '@/components/auth/PrivateRoute'
 import { LandingPage } from '@/pages/landing'
 import { LoginPage } from '@/pages/auth/login-page'
@@ -17,12 +18,15 @@ import { PnfDetallePage } from '@/pages/pnfs/detalle'
 import { SedeDetallePage } from '@/pages/sedes/detalle'
 import { PersonalAdministrativoPage } from '@/pages/personal-administrativo'
 import { SecurityLogsPage } from '@/pages/security-logs'
+import { HistorialPage } from '@/pages/historial'
 import { ClasesSuspendidasPage } from '@/pages/clases-suspendidas'
 import { MatriculasPage } from '@/pages/matriculas'
 import { InconsistenciasPage } from '@/pages/inconsistencias'
 import { PerfilPage } from '@/pages/perfil'
 import { LegalPage } from '@/pages/legal'
+import { MisClasesPage } from '@/pages/mis-clases'
 import { Role } from '@/types'
+import { Skeleton } from '@/components/ui/skeleton'
 
 function AppRoutes() {
   const { isAuthenticated, isLoading } = useAuth()
@@ -30,7 +34,7 @@ function AppRoutes() {
   if (isLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
-        <div className="text-muted-foreground text-lg">Cargando...</div>
+        <Skeleton className="h-12 w-12 rounded-full" />
       </div>
     )
   }
@@ -61,6 +65,14 @@ function AppRoutes() {
           element={
             <PrivateRoute>
               <DashboardPage />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/mis-clases"
+          element={
+            <PrivateRoute allowedRoles={[Role.DOCENTE]}>
+              <MisClasesPage />
             </PrivateRoute>
           }
         />
@@ -163,6 +175,14 @@ function AppRoutes() {
           }
         />
         <Route
+          path="/historial"
+          element={
+            <PrivateRoute allowedRoles={[Role.SUPERADMIN]}>
+              <HistorialPage />
+            </PrivateRoute>
+          }
+        />
+        <Route
           path="/clases-suspendidas"
           element={
             <PrivateRoute
@@ -207,7 +227,9 @@ function AppRoutes() {
 function App() {
   return (
     <AuthProvider>
-      <AppRoutes />
+      <BreadcrumbProvider>
+        <AppRoutes />
+      </BreadcrumbProvider>
     </AuthProvider>
   )
 }

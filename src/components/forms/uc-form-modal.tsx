@@ -10,7 +10,7 @@ import { Role, type Trayecto, type Tramo, type SedePnf } from "@/types"
 import api from "@/config/api"
 import { opcionesDeSede } from "@/lib/opciones-sede"
 import { useAuth } from "@/contexts/AuthContext"
-import { requiredTextRule } from "@/lib/validators"
+import { entityNameRule } from "@/lib/validators"
 import { getErrorMessage } from "@/lib/errors"
 
 interface UCFormData {
@@ -39,11 +39,15 @@ interface UCFormModalProps {
   isEditing?: boolean
   // ADR-023: para avisar en cuántos trayectos se dicta la materia antes de renombrarla.
   ucCatalogoId?: string
+  // Al abrirse desde el detalle de un PNF (catálogo de materias de esa
+  // carrera), el PNF ya se conoce — se preselecciona y se oculta el select
+  // de Sede/PNF, igual que ya hace esta pantalla para un COORDINADOR.
+  pnfId?: string
 }
 
 const SIN_TRAMO = "__anual__"
 
-export function UCFormModal({ open, onOpenChange, onSubmit, initialData, isEditing, ucCatalogoId }: UCFormModalProps) {
+export function UCFormModal({ open, onOpenChange, onSubmit, initialData, isEditing, ucCatalogoId, pnfId }: UCFormModalProps) {
   const { user: currentUser } = useAuth()
   // Un coordinador solo gestiona un PNF propio: elegir sede y PNF no tiene
   // ninguna decisión real que tomar, solo sirve para llegar al trayecto
@@ -144,6 +148,13 @@ export function UCFormModal({ open, onOpenChange, onSubmit, initialData, isEditi
     setSelectedPnfId(propia.pnfId)
   }, [open, esCoordinador, initialData?.trayectoId, sedePnfOptions])
 
+  // Abierto desde el catálogo de un PNF concreto: mismo criterio que arriba,
+  // pero con el PNF que ya trae la pantalla en vez del único de un coordinador.
+  useEffect(() => {
+    if (!open || !pnfId) return
+    setSelectedPnfId(pnfId)
+  }, [open, pnfId])
+
   useEffect(() => {
     if (!open || !isEditing || !ucCatalogoId) {
       setOfertasCount(null)
@@ -230,7 +241,7 @@ export function UCFormModal({ open, onOpenChange, onSubmit, initialData, isEditi
         <form onSubmit={handleSubmit(submitHandler)} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="nombre">Nombre</Label>
-            <Input id="nombre" {...register('nombre', requiredTextRule)} disabled={!!catalogoSeleccionado} />
+            <Input id="nombre" {...register('nombre', entityNameRule)} disabled={!!catalogoSeleccionado} />
             {errors.nombre && <p className="text-xs text-destructive">{errors.nombre.message}</p>}
             {isEditing && ofertasCount != null && ofertasCount > 1 && (
               <p className="text-xs text-muted-foreground">Esta materia se dicta en {ofertasCount} trayectos; el cambio de nombre aplicará a todos.</p>
@@ -258,7 +269,7 @@ export function UCFormModal({ open, onOpenChange, onSubmit, initialData, isEditi
               </div>
             )}
           </div>
-          {!esCoordinador && (
+          {!esCoordinador && !pnfId && (
             <>
               <div className="space-y-2">
                 <Label htmlFor="sedeId">Sede (opcional, para acotar el PNF)</Label>

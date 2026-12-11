@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, Fragment } from "react"
-import { useNavigate } from "react-router-dom"
-import { Layers, Search, Plus, MoreVertical, Building2, Eye, Pencil, Trash2 } from "lucide-react"
+import { useNavigate, useSearchParams } from "react-router-dom"
+import { Layers, Search, Plus, MoreVertical, Building2, Eye, Pencil, Trash2, TriangleAlert } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -17,6 +17,7 @@ import { useAuth } from "@/contexts/AuthContext"
 import { Role, type Seccion, type SedePnf, type Trayecto, type Turno } from "@/types"
 import api from "@/config/api"
 import { opcionesDeSede } from "@/lib/opciones-sede"
+import { ListSkeleton } from "@/components/ui/table-skeleton"
 
 const TURNO_LABELS: Record<Turno, string> = {
   ENTRESEMANA: "Entre semana",
@@ -27,9 +28,11 @@ const TURNO_LABELS: Record<Turno, string> = {
 export function SeccionesPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  // Preselecciona la búsqueda cuando se llega desde el buscador global.
+  const [searchParams] = useSearchParams()
   const [data, setData] = useState<Seccion[]>([])
   const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? "")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [total, setTotal] = useState(0)
   const [modalOpen, setModalOpen] = useState(false)
@@ -150,6 +153,12 @@ export function SeccionesPage() {
     ? data.filter((s) => String(s.trayecto?.numero) === trayectoFilter)
     : data
   const displayTotal = trayectoFilter ? filteredData.length : total
+  // El límite fijo de 200 (ver comentario en fetchData) asume que el volumen
+  // real cabe en una sola pantalla — esto es la red de seguridad si esa
+  // asunción deja de cumplirse: si el servidor reporta más secciones de las
+  // que en verdad llegaron, se avisa en vez de mostrar una lista incompleta
+  // como si estuviera completa.
+  const truncado = !loading && total > data.length
 
   // Jerarquía Sede → PNF, en el mismo orden en que ya llegan (el backend
   // ordena por código, así que dentro de cada grupo el orden se conserva).
@@ -201,6 +210,13 @@ export function SeccionesPage() {
         <Badge variant="outline" className="py-1.5">{pnfsUnicos.size} programa{pnfsUnicos.size === 1 ? '' : 's'}</Badge>
       </div>
 
+      {truncado && (
+        <div className="flex items-start gap-2 rounded-md border border-amber-700 dark:border-amber-500 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-400">
+          <TriangleAlert className="h-4 w-4 shrink-0 mt-0.5" />
+          <span>Mostrando solo las primeras {data.length} de {total} secciones. Use el buscador o los filtros de sede/PNF para acotar el resultado.</span>
+        </div>
+      )}
+
       <Card className="shadow-md">
         <CardHeader className="pb-4 space-y-4">
           <div className="flex flex-wrap items-center gap-4 justify-between">
@@ -248,7 +264,7 @@ export function SeccionesPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="text-center py-10 text-muted-foreground">Cargando...</div>
+            <ListSkeleton />
           ) : data.length === 0 ? (
             <div className="text-center py-10 text-muted-foreground">No se encontraron secciones.</div>
           ) : (
@@ -295,7 +311,7 @@ export function SeccionesPage() {
                                 {canDelete && (
                                   <DropdownMenuItem className="text-destructive" onClick={() => setDeleting(s)}>
                                     <Trash2 className="mr-2 h-4 w-4" />
-                                    Eliminar
+                                    Deshabilitar
                                   </DropdownMenuItem>
                                 )}
                               </DropdownMenuContent>
@@ -326,8 +342,8 @@ export function SeccionesPage() {
         open={!!deleting}
         onOpenChange={(v) => { if (!v) setDeleting(null) }}
         onConfirm={handleDelete}
-        title="Eliminar Sección"
-        description={`¿Eliminar la sección "${deleting?.codigo}"?`}
+        title="Deshabilitar Sección"
+        description={`¿Deshabilitar la sección "${deleting?.codigo}"?`}
       />
     </div>
   )

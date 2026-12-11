@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react"
 import { Users, LayoutDashboard, GraduationCap, Building2 } from "lucide-react"
+import { toast } from "sonner"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -12,6 +13,9 @@ import { DashboardDocente } from "@/pages/dashboard/docente"
 import { AttendanceTable } from "@/components/dashboard/attendance-table"
 import { GraficosDashboard } from "@/components/dashboard/graficos-dashboard"
 import { UserFormModal, type UserFormData } from "@/components/forms/user-form-modal"
+import { CrearPeriodoRapidoModal } from "@/components/forms/crear-periodo-rapido-modal"
+import { Skeleton } from "@/components/ui/skeleton"
+import { DashboardStatsSkeleton } from "@/components/ui/table-skeleton"
 import { Role } from "@/types"
 
 interface DashboardData {
@@ -34,6 +38,7 @@ function DashboardAdministrativo() {
   const [stats, setStats] = useState<DashboardData | null>(null)
   const [loading, setLoading] = useState(true)
   const [newUserRole, setNewUserRole] = useState<Role.ALUMNO | Role.DOCENTE | null>(null)
+  const [periodoFaltanteSedePnfId, setPeriodoFaltanteSedePnfId] = useState<string | null>(null)
 
   useEffect(() => {
     api.get('/dashboard')
@@ -48,7 +53,8 @@ function DashboardAdministrativo() {
     // El estudiante se crea igual que en Estudiantes (trayecto y matrícula incluidos).
     // El docente no tiene campo de trayecto en el formulario.
     if (newUserRole === Role.ALUMNO) {
-      await crearEstudiante(data, user?.sedePnfId)
+      const creado = await crearEstudiante(data, user?.sedePnfId)
+      if (creado.periodoFaltanteSedePnfId) setPeriodoFaltanteSedePnfId(creado.periodoFaltanteSedePnfId)
     } else {
       const res = await api.post('/users', { ...data, role: newUserRole })
       avisarSiCorreoBienvenidaFallo(res.data)
@@ -74,7 +80,7 @@ function DashboardAdministrativo() {
     <div className="space-y-6">
       <PageHeader
         title="Panel de Control"
-        subtitle={user ? `Bienvenido, ${user.nombres} ${user.apellidos} (${roleName})` : 'Cargando...'}
+        subtitle={user ? `Bienvenido, ${user.nombres} ${user.apellidos} (${roleName})` : <Skeleton className="h-4 w-56" />}
         icon={<LayoutDashboard className="h-6 w-6" />}
         actions={canCreateUsers && (
           <>
@@ -102,9 +108,9 @@ function DashboardAdministrativo() {
       )}
 
       {loading ? (
-        <div className="text-center py-10 text-muted-foreground">Cargando estadísticas...</div>
+        <DashboardStatsSkeleton />
       ) : (
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        <div data-tour="dashboard-stats" className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           <Card className="lg:col-span-2">
             <CardContent className="flex h-full flex-col p-6">
               <div className="flex items-start justify-between">
@@ -183,14 +189,18 @@ function DashboardAdministrativo() {
       )}
 
       {stats && (
-        <GraficosDashboard
-          totalUsuarios={stats.totalUsuarios}
-          totalDocentes={stats.totalDocentes}
-          totalAlumnos={stats.totalAlumnos}
-        />
+        <div data-tour="dashboard-graficos">
+          <GraficosDashboard
+            totalUsuarios={stats.totalUsuarios}
+            totalDocentes={stats.totalDocentes}
+            totalAlumnos={stats.totalAlumnos}
+          />
+        </div>
       )}
 
-      <AttendanceTable />
+      <div data-tour="dashboard-asistencia-baja">
+        <AttendanceTable />
+      </div>
 
       {newUserRole && (
         <UserFormModal
@@ -200,6 +210,16 @@ function DashboardAdministrativo() {
           defaultRole={newUserRole}
         />
       )}
+
+      <CrearPeriodoRapidoModal
+        open={!!periodoFaltanteSedePnfId}
+        sedePnfId={periodoFaltanteSedePnfId ?? ''}
+        onOpenChange={(v) => { if (!v) setPeriodoFaltanteSedePnfId(null) }}
+        onCreated={() => {
+          setPeriodoFaltanteSedePnfId(null)
+          toast.success('Período creado. Edite al estudiante de nuevo para matricularlo.')
+        }}
+      />
     </div>
   )
 }

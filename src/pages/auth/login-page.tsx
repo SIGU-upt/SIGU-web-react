@@ -1,6 +1,8 @@
 import { useState } from "react"
 import { Link } from "react-router-dom"
-import { GraduationCap, Lock, Fingerprint, Eye, EyeOff } from "lucide-react"
+import { Logo } from "@/components/brand/logo"
+import { EscudoUpt } from "@/components/brand/escudo-upt"
+import { Lock, Fingerprint, Eye, EyeOff } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -8,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
 import { FormError } from "@/components/ui/form-error"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { DecorativeBackground } from "@/components/layout/decorative-background"
 import { useAuth } from "@/contexts/AuthContext"
 
 export function LoginPage() {
@@ -53,21 +56,20 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background p-4">
-      <div className="fixed top-4 right-4">
+    <div className="relative min-h-screen flex flex-col items-center justify-center bg-background p-4 overflow-hidden">
+      <DecorativeBackground />
+      <div className="fixed top-4 right-4 z-10">
         <ThemeToggle />
       </div>
-      <Link to="/" className="flex items-center gap-3 mb-8">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg">
-          <GraduationCap className="h-8 w-8" />
-        </div>
+      <Link to="/" className="relative z-10 flex items-center gap-3 mb-8">
+        <Logo className="h-12 w-12 drop-shadow-lg" />
         <div>
           <h1 className="text-3xl font-bold text-primary tracking-tight">SIGU</h1>
           <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Control de Estudios</p>
         </div>
       </Link>
 
-      <Card className="w-full max-w-md shadow-xl border-border/50">
+      <Card className="relative z-10 w-full max-w-md shadow-xl border-border/50">
         <CardHeader className="space-y-1 text-center">
           <CardTitle className="text-2xl font-bold text-foreground">Bienvenido</CardTitle>
           <CardDescription>
@@ -144,14 +146,19 @@ export function LoginPage() {
         </CardContent>
       </Card>
 
-      <p className="mt-8 text-sm text-muted-foreground">
-        © 2026 Universidad • Sistema de Gestión Universitaria
-      </p>
-      <p className="mt-1 text-xs text-muted-foreground">
-        <Link to="/privacidad" className="hover:underline">Privacidad</Link>
-        {' · '}
-        <Link to="/terminos" className="hover:underline">Términos de uso</Link>
-      </p>
+      <div className="relative z-10 mt-8 flex items-center gap-3 text-left text-muted-foreground">
+        <EscudoUpt className="h-14 w-14 rounded-xl" />
+        <div>
+          <p className="text-sm">
+            © 2026 Universidad Politécnica Territorial "José Félix Ribas" • Sistema de Gestión Universitaria
+          </p>
+          <p className="mt-1 text-xs">
+            <Link to="/privacidad" className="hover:underline">Privacidad</Link>
+            {' · '}
+            <Link to="/terminos" className="hover:underline">Términos de uso</Link>
+          </p>
+        </div>
+      </div>
     </div>
   )
 }

@@ -59,7 +59,12 @@
   --sidebar-primary-foreground: #1A237E;
   --sidebar-accent: #303C8C;
   --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: #26316B;
+  /* #26316B (valor previo) medía ~1.1:1 contra --sidebar — invisible como
+     separador real (header/nav/footer en sidebar.tsx) y falla WCAG 1.4.11
+     (mínimo 3:1 no-textual), el mismo problema que ya se había corregido en
+     el --border general pero no en este, que es independiente. Este tono
+     aclara a ~3.6:1 sin salirse de la familia de azules del sidebar. */
+  --sidebar-border: #7380C8;
   --sidebar-ring: #FFC107;
   --success: #2B6E63;
   --success-foreground: #FFFFFF;
@@ -88,6 +93,13 @@
   --avatar-4-fg: #7A2E1A;
   --avatar-5-bg: #E7DFF3;
   --avatar-5-fg: #4B2C7A;
+  /* El ámbar puro (--accent) diluido a la opacidad baja de DecorativeBackground
+     (0.045-0.08) queda casi invisible contra --background casi blanco — mismo
+     fallo de contraste que el ámbar ya tuvo con borde/anillo de foco más arriba.
+     Reusa el mismo ámbar oscuro ya medido para --avatar-2-fg en vez de inventar
+     un tono nuevo. En oscuro el ámbar puro sí se ve bien (ver nota en .dark), así
+     que ahí este token queda igual a --accent. */
+  --decor-accent: #7A5200;
 }
 
 .dark {
@@ -140,7 +152,7 @@
   --sidebar-primary-foreground: #1A237E;
   --sidebar-accent: #232B5C;
   --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: #232B5C;
+  --sidebar-border: #6670B0;
   --sidebar-ring: #FFC107;
   --avatar-1-bg: #2B2F52;
   --avatar-1-fg: #B8C0EA;
@@ -152,6 +164,7 @@
   --avatar-4-fg: #F0A487;
   --avatar-5-bg: #3A2F52;
   --avatar-5-fg: #CDBBEF;
+  --decor-accent: #FFC107;
 }
 
 @theme inline {
@@ -209,6 +222,7 @@
   --color-avatar-4-fg: var(--avatar-4-fg);
   --color-avatar-5-bg: var(--avatar-5-bg);
   --color-avatar-5-fg: var(--avatar-5-fg);
+  --color-decor-accent: var(--decor-accent);
 }
 
 @layer base {
@@ -219,6 +233,39 @@
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-sans);
   }
+}
+
+/* Transición al cambiar entre tema claro/oscuro. ThemeToggle pone la clase
+   `theme-transition` en <html> justo antes de cambiar el tema y la quita a los
+   600 ms. Antes la transición era una regla `*` permanente, pero los
+   componentes de shadcn traen su propio `transition-[color,box-shadow]` (input,
+   select) o `transition-colors` (filas de tabla), que ganan por especificidad:
+   el fondo y el borde de esos controles saltaban de golpe mientras el resto se
+   desvanecía, o lo hacían con otra duración. Con `!important` y limitada a la
+   ventana del cambio, todos los elementos usan la misma curva y duración. */
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-transition,
+  html.theme-transition *,
+  html.theme-transition *::before,
+  html.theme-transition *::after {
+    transition:
+      background-color 250ms ease,
+      border-color 250ms ease,
+      color 250ms ease,
+      fill 250ms ease,
+      stroke 250ms ease,
+      box-shadow 250ms ease,
+      outline-color 250ms ease !important;
+  }
+}
+
+/* driver.js se monta/desmonta de golpe (no cambia de tema en vivo) — la
+   transición de color de arriba le hacía animar desde el gris por defecto del
+   navegador hacia el color real del botón, y si algo mide el contraste justo
+   en ese instante (encontrado por la auditoría de accesibilidad automatizada)
+   sale bajo. Sin transición, el color correcto se aplica en el mismo frame. */
+.driver-popover * {
+  transition: none !important;
 }
 
 /* driver.js (tour interactivo) trae su propio CSS claro y no sigue el tema de
@@ -235,10 +282,20 @@
   color: var(--popover-foreground) !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--radius) !important;
+  font-family: var(--font-sans) !important;
+  min-width: 300px !important;
+  max-width: 380px !important;
+  padding: 18px !important;
+  box-shadow: 0 10px 30px -10px rgb(26 31 46 / 0.25), 0 4px 10px -4px rgb(26 31 46 / 0.15) !important;
 }
-.driver-popover-title,
+.driver-popover-title {
+  color: var(--popover-foreground) !important;
+  font-size: 1.0625rem !important;
+}
 .driver-popover-description {
   color: var(--popover-foreground) !important;
+  font-size: 0.875rem !important;
+  line-height: 1.6 !important;
 }
 .driver-popover-arrow-side-left.driver-popover-arrow,
 .driver-popover-arrow-side-right.driver-popover-arrow,
@@ -269,6 +326,10 @@
   color: var(--primary-foreground) !important;
   border: 1px solid var(--primary) !important;
   text-shadow: none !important;
+  padding: 6px 14px !important;
+  font-size: 0.8125rem !important;
+  font-weight: 500 !important;
+  border-radius: calc(var(--radius) - 2px) !important;
 }
 .driver-popover-footer .driver-popover-prev-btn {
   background-color: var(--secondary) !important;

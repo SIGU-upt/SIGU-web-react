@@ -14,10 +14,14 @@ import { PageHeader } from "@/components/ui/page-header"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { ClaseFormModal, type ClaseFormData } from "@/components/forms/clase-form-modal"
 import { InscripcionIndividualModal } from "@/components/forms/inscripcion-individual-modal"
+import { RepartoGrupoModal } from "@/components/forms/reparto-grupo-modal"
 import { ConfirmDeleteModal } from "@/components/forms/confirm-delete-modal"
+import { CrearPeriodoRapidoModal } from "@/components/forms/crear-periodo-rapido-modal"
+import { DetailPageSkeleton } from "@/components/ui/detail-page-skeleton"
 import { ImportModal } from "@/components/dashboard/import-modal"
 import { WeeklyScheduleGrid, type ScheduleGridEntry } from "@/components/schedule/weekly-schedule-grid"
 import { useAuth } from "@/contexts/AuthContext"
+import { useBreadcrumbContext } from "@/contexts/BreadcrumbContext"
 import { getErrorMessage, getErrorStatus } from "@/lib/errors"
 import { Role, type Seccion, type Clase, type PeriodoAcademico, type AlumnoCohorte, type Inscripcion, type ClaseSuspendida } from "@/types"
 import api from "@/config/api"
@@ -40,8 +44,14 @@ export function SeccionDetallePage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { setLabel } = useBreadcrumbContext()
 
   const [seccion, setSeccion] = useState<Seccion | null>(null)
+
+  useEffect(() => {
+    if (id && seccion) setLabel(`/secciones/${id}`, `Sección ${seccion.codigo}`)
+  }, [id, seccion, setLabel])
+
   const [clases, setClases] = useState<Clase[]>([])
   // Todas las clases del mismo trayecto+sede-PNF (no solo las de esta Sección) —
   // una materia puede tener sus grupos partidos entre Secciones hermanas (ej.
@@ -54,6 +64,7 @@ export function SeccionDetallePage() {
   const [inscripcionesPorClase, setInscripcionesPorClase] = useState<Record<string, Inscripcion[]>>({})
   const [suspensionesPorClase, setSuspensionesPorClase] = useState<Record<string, ClaseSuspendida[]>>({})
   const [periodoActivo, setPeriodoActivo] = useState<PeriodoAcademico | null>(null)
+  const [crearPeriodoOpen, setCrearPeriodoOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
   const [individualModalOpen, setIndividualModalOpen] = useState(false)
@@ -61,6 +72,7 @@ export function SeccionDetallePage() {
   const [deleting, setDeleting] = useState<Clase | null>(null)
   const [inscribiendo, setInscribiendo] = useState(false)
   const [resultado, setResultado] = useState<InscripcionMasivaResponse | null>(null)
+  const [repartoGrupos, setRepartoGrupos] = useState<[{ claseId: string; nombreGrupo: string }, { claseId: string; nombreGrupo: string }] | null>(null)
   const [suspendingClase, setSuspendingClase] = useState<Clase | null>(null)
   const [suspendFecha, setSuspendFecha] = useState("")
   const [suspendMotivo, setSuspendMotivo] = useState("")
@@ -239,15 +251,44 @@ export function SeccionDetallePage() {
     [clases],
   )
 
-  const handleCreate = async (form: ClaseFormData) => {
-    await api.post('/clases', { ...form, seccionId: id })
+  // `grupos` trae 1 elemento normalmente, o 2 cuando se activó "Dividir en
+  // grupos" en el modal — ambos se crean con POST /clases secuenciales (no
+  // hace falta un endpoint nuevo: nombreGrupo ya es texto libre). Si el
+  // segundo falla después de crear el primero, se refresca igual (el primero
+  // sí quedó creado) y se avisa qué faltó, en vez de perder ese dato en un
+  // error genérico.
+  const handleCreate = async (grupos: ClaseFormData[]) => {
+    const creadas: Clase[] = []
+    try {
+      for (const g of grupos) {
+        const res = await api.post('/clases', { ...g, seccionId: id })
+        creadas.push(res.data)
+      }
+    } catch (err) {
+      if (creadas.length > 0) await refreshClases()
+      if (grupos.length === 2 && creadas.length === 1) {
+        throw new Error(`Se creó el grupo "${creadas[0].nombreGrupo}", pero no se pudo crear el segundo: ${getErrorMessage(err, 'error desconocido')}`)
+      }
+      throw err
+    }
+    await refreshClases()
+    if (creadas.length === 2) {
+      setRepartoGrupos([
+        { claseId: creadas[0].id, nombreGrupo: creadas[0].nombreGrupo },
+        { claseId: creadas[1].id, nombreGrupo: creadas[1].nombreGrupo },
+      ])
+    }
+  }
+
+  const handleEdit = async (grupos: ClaseFormData[]) => {
+    if (!editing) return
+    await api.patch(`/clases/${editing.id}`, grupos[0])
     await refreshClases()
   }
 
-  const handleEdit = async (form: ClaseFormData) => {
-    if (!editing) return
-    await api.patch(`/clases/${editing.id}`, form)
-    await refreshClases()
+  const handleRepartoSubmit = async (alumnoId: string, claseId: string) => {
+    const res = await api.post('/inscripciones/batch', { alumnoId, claseIds: [claseId] })
+    return res.data
   }
 
   const handleDelete = async () => {
@@ -342,7 +383,7 @@ export function SeccionDetallePage() {
   }
 
   if (loading) {
-    return <div className="text-center py-10 text-muted-foreground">Cargando...</div>
+    return <DetailPageSkeleton />
   }
 
   if (!seccion) {
@@ -401,8 +442,9 @@ export function SeccionDetallePage() {
       </p>
 
       {canEdit && !periodoActivo && (
-        <div className="rounded-md bg-muted border border-border p-3 text-sm text-muted-foreground">
-          No hay período académico activo para esta sede-PNF. Cree uno en Configuración antes de inscribir alumnos.
+        <div className="rounded-md bg-muted border border-border p-3 text-sm text-muted-foreground flex items-center justify-between gap-3">
+          <span>No hay período académico activo para esta sede-PNF.</span>
+          <Button size="sm" variant="outline" onClick={() => setCrearPeriodoOpen(true)}>Crear período</Button>
         </div>
       )}
 
@@ -502,7 +544,7 @@ export function SeccionDetallePage() {
                 <div className="text-sm space-y-1 ml-7">
                   <p>Clases creadas: {result.creadas}</p>
                   {result.creadas === 0 && result.errores.length === 0 && (
-                    <p className="text-amber-600 dark:text-amber-400">El archivo no tenía filas para importar. Revise que los datos estén en la primera hoja.</p>
+                    <p className="text-amber-800 dark:text-amber-400">El archivo no tenía filas para importar. Revise que los datos estén en la primera hoja.</p>
                   )}
                   {result.errores.length > 0 && (
                     <div className="text-destructive">
@@ -569,6 +611,15 @@ export function SeccionDetallePage() {
                                       {(suspensionesPorClase[c.id] ?? []).length} suspendida(s)
                                     </Badge>
                                   )}
+                                  {(!c.diaSemana || !c.horaInicio || !c.horaFin) && (
+                                    <Badge
+                                      variant="outline"
+                                      className="ml-1 border-amber-700 dark:border-amber-500 text-amber-800 dark:text-amber-400"
+                                      title="Sin día/hora asignados: no aparece en la grilla de horario ni en Mis Clases del docente"
+                                    >
+                                      Sin horario
+                                    </Badge>
+                                  )}
                                 </TableCell>
                                 <TableCell className="text-sm text-muted-foreground">{c.docente?.nombreCompleto ?? '—'}</TableCell>
                                 <TableCell className="text-sm text-muted-foreground">{c.diaSemana ? DIA_LABEL[c.diaSemana] ?? c.diaSemana : '—'}</TableCell>
@@ -611,7 +662,7 @@ export function SeccionDetallePage() {
                                         {canDeleteClase && (
                                           <DropdownMenuItem className="text-destructive" onClick={() => setDeleting(c)}>
                                             <Trash2 className="mr-2 h-4 w-4" />
-                                            Eliminar
+                                            Deshabilitar
                                           </DropdownMenuItem>
                                         )}
                                       </DropdownMenuContent>
@@ -651,7 +702,23 @@ export function SeccionDetallePage() {
           aula: editing.aula ?? '',
         } : undefined}
         isEditing={!!editing}
+        claseId={editing?.id}
       />
+
+      {repartoGrupos && (
+        <RepartoGrupoModal
+          open={!!repartoGrupos}
+          onOpenChange={(v) => {
+            if (!v) {
+              setRepartoGrupos(null)
+              fetchInscripcionesYSuspensiones(clases)
+            }
+          }}
+          matricula={matricula}
+          grupos={repartoGrupos}
+          onSubmit={handleRepartoSubmit}
+        />
+      )}
 
       <InscripcionIndividualModal
         open={individualModalOpen}
@@ -666,8 +733,8 @@ export function SeccionDetallePage() {
         open={!!deleting}
         onOpenChange={(v) => { if (!v) setDeleting(null) }}
         onConfirm={handleDelete}
-        title="Eliminar Clase"
-        description={`¿Eliminar la clase "${deleting?.unidadCurricular?.nombre} (${deleting?.nombreGrupo})"?`}
+        title="Deshabilitar Clase"
+        description={`¿Deshabilitar la clase "${deleting?.unidadCurricular?.nombre} (${deleting?.nombreGrupo})"?`}
       />
 
       <Dialog open={!!suspendingClase} onOpenChange={(v) => { if (!v) setSuspendingClase(null) }}>
@@ -723,6 +790,17 @@ export function SeccionDetallePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <CrearPeriodoRapidoModal
+        open={crearPeriodoOpen}
+        sedePnfId={seccion?.sedePnfId ?? ''}
+        onOpenChange={setCrearPeriodoOpen}
+        onCreated={async () => {
+          setCrearPeriodoOpen(false)
+          toast.success('Período creado.')
+          await fetchData()
+        }}
+      />
     </div>
   )
 }

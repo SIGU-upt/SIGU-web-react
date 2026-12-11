@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext"
 import { Role, type ClaseSuspendida, type User, type Seccion } from "@/types"
 import api from "@/config/api"
 import { TextoTruncado } from "@/components/ui/texto-truncado"
+import { ListSkeleton } from "@/components/ui/table-skeleton"
 
 export function ClasesSuspendidasPage() {
   const { user } = useAuth()
@@ -84,7 +85,7 @@ export function ClasesSuspendidasPage() {
       <PageHeader title="Clases Suspendidas" subtitle="Historial de suspensiones registradas" icon={<CalendarOff className="h-5 w-5" />} />
       <Card className="shadow-md">
         <CardHeader className="pb-4">
-          <div className="flex flex-wrap items-center gap-3">
+          <div data-tour="clases-suspendidas-filtros" className="flex flex-wrap items-center gap-3">
             <Input type="date" value={fechaDesde} onChange={(e) => { setFechaDesde(e.target.value); setPage(1) }} className="max-w-[160px]" />
             <span className="text-sm text-muted-foreground">a</span>
             <Input type="date" value={fechaHasta} onChange={(e) => { setFechaHasta(e.target.value); setPage(1) }} className="max-w-[160px]" />
@@ -112,9 +113,9 @@ export function ClasesSuspendidasPage() {
             )}
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent data-tour="clases-suspendidas-tabla">
           {loading ? (
-            <div className="text-center py-10 text-muted-foreground">Cargando...</div>
+            <ListSkeleton />
           ) : (
             <>
               <Table>

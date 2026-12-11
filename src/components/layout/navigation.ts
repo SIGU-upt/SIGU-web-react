@@ -9,6 +9,8 @@ import {
   Shield,
   CalendarOff,
   AlertTriangle,
+  Archive,
+  CalendarDays,
 } from "lucide-react"
 import { Role } from "@/types"
 
@@ -23,6 +25,7 @@ export interface NavItem {
 
 export const navigation: NavItem[] = [
   { id: "dashboard", name: "Dashboard", icon: LayoutDashboard, path: "/dashboard", roles: Object.values(Role) },
+  { id: "mis-clases", name: "Mis Clases", icon: CalendarDays, path: "/mis-clases", roles: [Role.DOCENTE] },
   {
     id: "usuarios",
     name: "Usuarios",
@@ -42,6 +45,7 @@ export const navigation: NavItem[] = [
   { id: "reportes", name: "Reportes", icon: FileBarChart, path: "/reportes", roles: [Role.SUPERADMIN, Role.RECTOR, Role.COORDINADOR, Role.AUDITOR, Role.DOCENTE] },
   { id: "configuracion", name: "Configuración", icon: Settings, path: "/configuracion", roles: [Role.SUPERADMIN, Role.RECTOR, Role.COORDINADOR, Role.AUDITOR] },
   { id: "security-logs", name: "Seguridad", icon: Shield, path: "/security-logs", roles: [Role.SUPERADMIN, Role.RECTOR, Role.AUDITOR] },
+  { id: "historial", name: "Historial de deshabilitados", icon: Archive, path: "/historial", roles: [Role.SUPERADMIN] },
 ]
 
 // Mapa ruta→nombre derivado de `navigation` (fuente única) — lo consume el

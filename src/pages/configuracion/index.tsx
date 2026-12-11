@@ -14,6 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PageHeader } from "@/components/ui/page-header"
 import { EntityFormModal, type EntityField, type FormValues } from "@/components/forms/entity-form-modal"
+import { entityNameRule, codeRule } from "@/lib/validators"
 import { ConfirmDeleteModal } from "@/components/forms/confirm-delete-modal"
 import { ImpactoBorradoModal } from "@/components/forms/impacto-borrado-modal"
 import { RespaldoTab } from "@/components/configuracion/respaldo-tab"
@@ -21,6 +22,7 @@ import { useAuth } from "@/contexts/AuthContext"
 import { Role, type Sede, type Pnf, type SedePnf, type PeriodoAcademico, type GenerarEstructuraResultado, type GenerarPeriodosResultado } from "@/types"
 import { avisarEstructuraGenerada, avisarPeriodosGenerados } from "@/lib/generacion"
 import api from "@/config/api"
+import { ListSkeleton } from "@/components/ui/table-skeleton"
 
 // Fila genérica de la tabla: la forma exacta depende de la pestaña (sede, PNF, período o sede-PNF).
 // Los períodos llegan con su relación sedePnf cargada.
@@ -42,7 +44,7 @@ interface EntityConfig {
   // Solo Sedes, PNF y Sede-PNF tienen GET :id/impacto-borrado en el backend
   // (son las únicas con cascada real); el resto sigue con el modal simple.
   impactoBorrado?: boolean
-  // Pide escribir el nombre del registro para habilitar "Eliminar" (solo Sedes, por lo que arrastra).
+  // Pide escribir el nombre del registro para habilitar "Deshabilitar" (solo Sedes, por lo que arrastra).
   confirmarNombre?: boolean
 }
 
@@ -56,7 +58,7 @@ const entityConfigs: Record<string, EntityConfig> = {
     // ofrece, docentes, alumnos y secciones, todo en un solo lugar.
     rowLink: (s) => `/sedes/${s.id}`,
     fields: [
-      { name: 'nombre', label: 'Nombre', required: true },
+      { name: 'nombre', label: 'Nombre', required: true, pattern: entityNameRule.pattern },
       { name: 'ubicacion', label: 'Ubicación', required: true },
     ],
     columns: ['Nombre', 'Ubicación'],
@@ -72,8 +74,8 @@ const entityConfigs: Record<string, EntityConfig> = {
     // decisión #4), secciones, docentes y alumnos.
     rowLink: (p) => `/pnfs/${p.id}`,
     fields: [
-      { name: 'nombre', label: 'Nombre', required: true },
-      { name: 'codigo', label: 'Código', required: true },
+      { name: 'nombre', label: 'Nombre', required: true, pattern: entityNameRule.pattern },
+      { name: 'codigo', label: 'Código', required: true, pattern: codeRule.pattern },
       { name: 'requierePiu', label: 'Requiere PIU (Trayecto 0)', type: 'checkbox' as const, createOnly: true, defaultValue: true },
       { name: 'numeroTrayectos', label: 'Cantidad de trayectos a generar (1-6)', type: 'number' as const, required: false, createOnly: true, defaultValue: 4 },
     ],
@@ -280,7 +282,7 @@ function CrudTabWithModals({ config }: { config: EntityConfig }) {
       </CardHeader>
       <CardContent>
         {loading ? (
-          <div className="text-center py-6 text-muted-foreground">Cargando...</div>
+          <ListSkeleton />
         ) : (
           <Table>
             <TableHeader>
@@ -333,7 +335,7 @@ function CrudTabWithModals({ config }: { config: EntityConfig }) {
                           )}
                           {canDelete && (
                             <DropdownMenuItem className="text-destructive" onClick={() => setDeleting(item)}>
-                              <Trash2 className="mr-2 h-4 w-4" />Eliminar
+                              <Trash2 className="mr-2 h-4 w-4" />Deshabilitar
                             </DropdownMenuItem>
                           )}
                         </DropdownMenuContent>
@@ -377,8 +379,8 @@ function CrudTabWithModals({ config }: { config: EntityConfig }) {
           open={!!deleting}
           onOpenChange={(v) => { if (!v) setDeleting(null) }}
           onConfirm={handleDelete}
-          title={`Eliminar ${config.title}`}
-          description={`¿Está seguro de eliminar este registro?`}
+          title={`Deshabilitar ${config.title}`}
+          description={`¿Está seguro de deshabilitar este registro?`}
         />
       )}
 

@@ -5,6 +5,7 @@ import { Command as CommandPrimitive } from 'cmdk'
 import { SearchIcon } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
+import { coincideSinAcentos } from '@/lib/texto'
 import {
   Dialog,
   DialogContent,
@@ -13,13 +14,23 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 
+// cmdk filtra cada CommandItem contra lo escrito con su propio scoring, que no
+// ignora acentos — "Angel" sin tilde no encontraba "Ángel". Se reemplaza por un
+// filtro que normaliza ambos lados antes de comparar, para todo buscador que
+// use este componente.
+function filtroSinAcentos(value: string, search: string): number {
+  return coincideSinAcentos(value, search) ? 1 : 0
+}
+
 function Command({
   className,
+  filter = filtroSinAcentos,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive>) {
   return (
     <CommandPrimitive
       data-slot="command"
+      filter={filter}
       className={cn(
         'bg-popover text-popover-foreground flex h-full w-full flex-col overflow-hidden rounded-md',
         className,

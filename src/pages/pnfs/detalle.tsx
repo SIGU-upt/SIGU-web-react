@@ -9,21 +9,28 @@ import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
 import { PageHeader } from "@/components/ui/page-header"
 import { PaginationControls } from "@/components/ui/pagination-controls"
 import { EntityFormModal, type EntityField, type FormValues } from "@/components/forms/entity-form-modal"
 import { ConfirmDeleteModal } from "@/components/forms/confirm-delete-modal"
+import { UCFormModal } from "@/components/forms/uc-form-modal"
+import { ReplicarUcModal } from "@/components/forms/replicar-uc-modal"
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
-import { Role, type Pnf, type Trayecto, type Tramo, type Seccion, type User, type GenerarEstructuraResultado } from "@/types"
+import { useBreadcrumbContext } from "@/contexts/BreadcrumbContext"
+import { Role, type Pnf, type Trayecto, type Tramo, type Seccion, type User, type UnidadCurricular, type GenerarEstructuraResultado } from "@/types"
 import { avisarEstructuraGenerada } from "@/lib/generacion"
 import api from "@/config/api"
 import { TextoTruncado } from "@/components/ui/texto-truncado"
+import { ListSkeleton } from "@/components/ui/table-skeleton"
+import { DetailPageSkeleton } from "@/components/ui/detail-page-skeleton"
+import { entityNameRule } from "@/lib/validators"
 
 const trayectoFields: EntityField[] = [
-  { name: 'nombre', label: 'Nombre', required: true },
+  { name: 'nombre', label: 'Nombre', required: true, pattern: entityNameRule.pattern },
   { name: 'numero', label: 'Número (0=PIU, 1-4)', required: true, type: 'number' },
 ]
 
@@ -38,12 +45,17 @@ export function PnfDetallePage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { setLabel } = useBreadcrumbContext()
 
   const [pnf, setPnf] = useState<Pnf | null>(null)
   const [trayectos, setTrayectos] = useState<Trayecto[]>([])
   const [tramosPorTrayecto, setTramosPorTrayecto] = useState<Record<string, Tramo[]>>({})
   const [secciones, setSecciones] = useState<Seccion[]>([])
+  const [unidades, setUnidades] = useState<UnidadCurricular[]>([])
   const [docentes, setDocentes] = useState<User[]>([])
+  const [docentesMeta, setDocentesMeta] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 })
+  const [docentesPage, setDocentesPage] = useState(1)
+  const [docentesLoading, setDocentesLoading] = useState(true)
   const [alumnos, setAlumnos] = useState<User[]>([])
   const [alumnosMeta, setAlumnosMeta] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 })
   const [alumnosPage, setAlumnosPage] = useState(1)
@@ -61,6 +73,16 @@ export function PnfDetallePage() {
   const [genNumeroTrayectos, setGenNumeroTrayectos] = useState(4)
   const [genRequierePiu, setGenRequierePiu] = useState(true)
   const [generating, setGenerating] = useState(false)
+
+  const [ucModalOpen, setUcModalOpen] = useState(false)
+  const [replicatingUc, setReplicatingUc] = useState<UnidadCurricular | null>(null)
+
+  const [tab, setTab] = useState("malla")
+
+  useEffect(() => {
+    if (id && pnf) setLabel(`/pnfs/${id}`, `${pnf.codigo} — ${pnf.nombre}`)
+  }, [id, pnf, setLabel])
+
   const numeroTrayectosInvalido =
     !Number.isInteger(genNumeroTrayectos) || genNumeroTrayectos < 1 || genNumeroTrayectos > 6
 
@@ -84,30 +106,62 @@ export function PnfDetallePage() {
     setTramosPorTrayecto(Object.fromEntries(entries))
   }, [])
 
+  // /unidades-curriculares solo filtra por trayectoId (no por pnfId) — se junta
+  // acá, una petición por trayecto, igual que ya hace fetchTramos arriba.
+  const fetchUnidades = useCallback(async (trayectosList: Trayecto[]) => {
+    const listas = await Promise.all(
+      trayectosList.map(async (t) => {
+        const res = await api.get('/unidades-curriculares', { params: { trayectoId: t.id, limit: 200 } })
+        const list = res.data.data ?? res.data
+        return Array.isArray(list) ? list : []
+      }),
+    )
+    setUnidades(listas.flat())
+  }, [])
+
   const fetchData = useCallback(async () => {
     if (!id) return
     setLoading(true)
     try {
-      const [pnfRes, trayectosRes, seccionesRes, docentesRes] = await Promise.all([
+      const [pnfRes, trayectosRes, seccionesRes] = await Promise.all([
         api.get(`/pnfs/${id}`),
         api.get('/trayectos', { params: { pnfId: id } }),
         api.get('/secciones', { params: { pnfId: id } }),
-        api.get('/users', { params: { role: 'DOCENTE', pnfId: id, limit: 200 } }),
       ])
       setPnf(pnfRes.data)
       const trayectosList = trayectosRes.data.data ?? trayectosRes.data
       setTrayectos(Array.isArray(trayectosList) ? trayectosList : [])
       setSecciones(seccionesRes.data.data ?? seccionesRes.data ?? [])
-      setDocentes(docentesRes.data.data ?? docentesRes.data ?? [])
-      await fetchTramos(Array.isArray(trayectosList) ? trayectosList : [])
+      const trayectosArr = Array.isArray(trayectosList) ? trayectosList : []
+      await Promise.all([fetchTramos(trayectosArr), fetchUnidades(trayectosArr)])
     } catch {
       setPnf(null)
     } finally {
       setLoading(false)
     }
-  }, [id, fetchTramos])
+  }, [id, fetchTramos, fetchUnidades])
 
   useEffect(() => { fetchData() }, [fetchData])
+
+  // Separado de fetchData a propósito (mismo motivo que fetchAlumnos): antes
+  // pedía los docentes con un límite fijo de 200 sin paginar — si un PNF
+  // llegaba a tener más, los que sobraban no aparecían en ningún lado, sin
+  // aviso. Ahora pagina igual que Alumnos.
+  const fetchDocentes = useCallback(async () => {
+    if (!id) return
+    setDocentesLoading(true)
+    try {
+      const docentesRes = await api.get('/users', { params: { role: 'DOCENTE', pnfId: id, page: docentesPage, limit: 20 } })
+      setDocentes(docentesRes.data.data ?? [])
+      if (docentesRes.data.meta) setDocentesMeta(docentesRes.data.meta)
+    } catch {
+      setDocentes([])
+    } finally {
+      setDocentesLoading(false)
+    }
+  }, [id, docentesPage])
+
+  useEffect(() => { fetchDocentes() }, [fetchDocentes])
 
   // Separado de fetchData a propósito: antes paginar Alumnos volvía a pedir
   // trayectos/tramos/secciones/docentes y desmontaba toda la pantalla mientras
@@ -141,7 +195,7 @@ export function PnfDetallePage() {
   const handleDeleteTrayecto = async () => {
     if (!deletingTrayecto) return
     await api.delete(`/trayectos/${deletingTrayecto.id}`)
-    toast.success('Trayecto eliminado.')
+    toast.success('Trayecto deshabilitado.')
     await fetchData()
   }
 
@@ -158,7 +212,22 @@ export function PnfDetallePage() {
   const handleDeleteTramo = async () => {
     if (!deletingTramo) return
     await api.delete(`/tramos/${deletingTramo.id}`)
-    toast.success('Tramo eliminado.')
+    toast.success('Tramo deshabilitado.')
+    await fetchData()
+  }
+
+  const handleCreateUc = async (data: {
+    nombre: string
+    trayectoId: string
+    tramoInicioId?: string
+    tramoFinId?: string
+    tipo?: 'REGULAR' | 'PRACTICA_PROFESIONAL'
+    ucCatalogoIdSeleccionado?: string
+  }) => {
+    const { ucCatalogoIdSeleccionado, nombre, tipo, ...rest } = data
+    await api.post('/unidades-curriculares', ucCatalogoIdSeleccionado
+      ? { ...rest, ucCatalogoId: ucCatalogoIdSeleccionado }
+      : { ...rest, nombre, tipo })
     await fetchData()
   }
 
@@ -179,7 +248,7 @@ export function PnfDetallePage() {
   }
 
   if (loading) {
-    return <div className="text-center py-10 text-muted-foreground">Cargando...</div>
+    return <DetailPageSkeleton />
   }
 
   if (!pnf) {
@@ -224,6 +293,12 @@ export function PnfDetallePage() {
         )}
       />
 
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList>
+          <TabsTrigger value="malla">Malla curricular</TabsTrigger>
+          <TabsTrigger value="personal">Personal y alumnos</TabsTrigger>
+        </TabsList>
+        <TabsContent value="malla" className="space-y-6 mt-4">
       <Card className="shadow-md">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-lg"><Layers className="h-5 w-5" /> Trayectos y tramos</CardTitle>
@@ -254,7 +329,7 @@ export function PnfDetallePage() {
                             </Button>
                             <Button size="sm" variant="ghost" onClick={() => { setEditingTrayecto(t); setTrayectoModalOpen(true) }}>Editar</Button>
                             {canDelete && (
-                              <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeletingTrayecto(t)}>Eliminar</Button>
+                              <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeletingTrayecto(t)}>Deshabilitar</Button>
                             )}
                           </div>
                         )}
@@ -287,7 +362,7 @@ export function PnfDetallePage() {
                                         </DropdownMenuItem>
                                         {canDelete && (
                                           <DropdownMenuItem className="text-destructive" onClick={() => setDeletingTramo(tr)}>
-                                            <Trash2 className="mr-2 h-4 w-4" />Eliminar
+                                            <Trash2 className="mr-2 h-4 w-4" />Deshabilitar
                                           </DropdownMenuItem>
                                         )}
                                       </DropdownMenuContent>
@@ -321,27 +396,86 @@ export function PnfDetallePage() {
       </Card>
 
       <Card className="shadow-md">
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-lg"><Users className="h-5 w-5" /> Docentes ({docentes.length})</CardTitle>
+        <CardHeader className="pb-2 flex flex-row items-center justify-between">
+          <CardTitle className="flex items-center gap-2 text-lg"><BookOpen className="h-5 w-5" /> Catálogo de materias ({unidades.length})</CardTitle>
+          {canEdit && (
+            <Button size="sm" onClick={() => setUcModalOpen(true)}>
+              <Plus className="h-4 w-4 mr-1" /> Nueva U.C
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
-          {docentes.length === 0 ? (
-            <p className="text-center py-4 text-sm text-muted-foreground">Sin docentes en este PNF.</p>
+          {unidades.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-4">Sin materias ofrecidas todavía en este PNF.</p>
           ) : (
             <Table>
               <TableHeader>
-                <TableRow><TableHead>Nombre</TableHead><TableHead>Cédula</TableHead><TableHead>Email</TableHead></TableRow>
+                <TableRow>
+                  <TableHead>Materia</TableHead>
+                  <TableHead>Trayecto</TableHead>
+                  <TableHead>Tipo</TableHead>
+                  {canEdit && <TableHead className="text-right">Acciones</TableHead>}
+                </TableRow>
               </TableHeader>
               <TableBody>
-                {docentes.map((d) => (
-                  <TableRow key={d.id}>
-                    <TableCell><TextoTruncado texto={d.nombreCompleto} /></TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{d.ci}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{d.email}</TableCell>
+                {unidades.map((uc) => (
+                  <TableRow key={uc.id}>
+                    <TableCell className="font-medium">{uc.nombre}</TableCell>
+                    <TableCell className="text-muted-foreground">{trayectos.find((t) => t.id === uc.trayectoId)?.nombre ?? '—'}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {uc.catalogo?.tipo === 'PRACTICA_PROFESIONAL' ? 'Práctica Profesional' : 'Regular'}
+                    </TableCell>
+                    {canEdit && (
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="sm" onClick={() => setReplicatingUc(uc)}>
+                          Ofrecer en otros trayectos
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
+          )}
+        </CardContent>
+      </Card>
+        </TabsContent>
+        <TabsContent value="personal" className="space-y-6 mt-4">
+      <Card className="shadow-md">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-lg"><Users className="h-5 w-5" /> Docentes ({docentesMeta.total})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {docentesLoading ? (
+            <ListSkeleton rows={3} />
+          ) : docentes.length === 0 ? (
+            <p className="text-center py-4 text-sm text-muted-foreground">Sin docentes en este PNF.</p>
+          ) : (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow><TableHead>Nombre</TableHead><TableHead>Cédula</TableHead><TableHead>Email</TableHead></TableRow>
+                </TableHeader>
+                <TableBody>
+                  {docentes.map((d) => (
+                    <TableRow key={d.id}>
+                      <TableCell><TextoTruncado texto={d.nombreCompleto} /></TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{d.ci}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{d.email}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <PaginationControls
+                currentPage={docentesMeta.page}
+                totalPages={docentesMeta.totalPages}
+                totalItems={docentesMeta.total}
+                startIndex={(docentesMeta.page - 1) * docentesMeta.limit}
+                endIndex={(docentesMeta.page - 1) * docentesMeta.limit + docentes.length}
+                onPageChange={setDocentesPage}
+                label="docentes"
+              />
+            </>
           )}
         </CardContent>
       </Card>
@@ -352,7 +486,7 @@ export function PnfDetallePage() {
         </CardHeader>
         <CardContent>
           {alumnosLoading ? (
-            <p className="text-center py-4 text-sm text-muted-foreground">Cargando...</p>
+            <ListSkeleton rows={3} />
           ) : alumnos.length === 0 ? (
             <p className="text-center py-4 text-sm text-muted-foreground">Sin alumnos en este PNF.</p>
           ) : (
@@ -384,6 +518,8 @@ export function PnfDetallePage() {
           )}
         </CardContent>
       </Card>
+        </TabsContent>
+      </Tabs>
 
       <EntityFormModal
         open={trayectoModalOpen}
@@ -398,8 +534,8 @@ export function PnfDetallePage() {
         open={!!deletingTrayecto}
         onOpenChange={(v) => { if (!v) setDeletingTrayecto(null) }}
         onConfirm={handleDeleteTrayecto}
-        title="Eliminar Trayecto"
-        description={`¿Eliminar "${deletingTrayecto?.nombre}"? Arrastra sus tramos, unidades curriculares, secciones y clases.`}
+        title="Deshabilitar Trayecto"
+        description={`¿Deshabilitar "${deletingTrayecto?.nombre}"? Arrastra sus tramos, unidades curriculares, secciones y clases.`}
       />
 
       <EntityFormModal
@@ -415,8 +551,21 @@ export function PnfDetallePage() {
         open={!!deletingTramo}
         onOpenChange={(v) => { if (!v) setDeletingTramo(null) }}
         onConfirm={handleDeleteTramo}
-        title="Eliminar Tramo"
-        description="¿Eliminar este tramo?"
+        title="Deshabilitar Tramo"
+        description="¿Deshabilitar este tramo?"
+      />
+
+      <UCFormModal
+        open={ucModalOpen}
+        onOpenChange={setUcModalOpen}
+        onSubmit={handleCreateUc}
+        pnfId={id}
+      />
+      <ReplicarUcModal
+        open={!!replicatingUc}
+        onOpenChange={(v) => { if (!v) setReplicatingUc(null) }}
+        uc={replicatingUc}
+        onDone={fetchData}
       />
 
       <Dialog open={generatingEstructura} onOpenChange={setGeneratingEstructura}>

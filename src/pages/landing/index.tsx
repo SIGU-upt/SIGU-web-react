@@ -1,7 +1,6 @@
 import { useState } from "react"
 import { Link } from "react-router-dom"
 import {
-  GraduationCap,
   QrCode,
   BarChart3,
   ShieldCheck,
@@ -11,8 +10,11 @@ import {
 } from "lucide-react"
 import { SiGithub, SiFlutter, SiDart } from "react-icons/si"
 import { Button } from "@/components/ui/button"
+import { Logo } from "@/components/brand/logo"
+import { EscudoUpt } from "@/components/brand/escudo-upt"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { DecorativeBackground } from "@/components/layout/decorative-background"
 import {
   Dialog,
   DialogContent,
@@ -54,13 +56,12 @@ export function LandingPage() {
   const [descargaAbierta, setDescargaAbierta] = useState(false)
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-10 border-b border-border/50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <div className="relative min-h-screen bg-background">
+      <DecorativeBackground />
+      <header className="relative sticky top-0 z-10 border-b border-border/50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg">
-              <GraduationCap className="h-6 w-6" />
-            </div>
+            <Logo className="h-10 w-10 drop-shadow-lg" />
             <span className="text-xl font-bold text-primary tracking-tight">SIGU</span>
           </div>
           <div className="flex items-center gap-2">
@@ -74,7 +75,7 @@ export function LandingPage() {
         </div>
       </header>
 
-      <main>
+      <main className="relative">
         <section className="mx-auto max-w-6xl px-4 py-20 text-center">
           <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
             Sistema de Información para la Gestión Universitaria
@@ -197,13 +198,18 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-border/50 py-8 text-center text-sm text-muted-foreground space-y-1">
-        <p>© 2026 Universidad • Sistema de Gestión Universitaria</p>
-        <p className="text-xs">
-          <Link to="/privacidad" className="hover:underline">Privacidad</Link>
-          {' · '}
-          <Link to="/terminos" className="hover:underline">Términos de uso</Link>
-        </p>
+      <footer className="relative border-t border-border/50 px-4 py-8 text-muted-foreground">
+        <div className="mx-auto flex max-w-6xl items-center justify-center gap-3 text-left">
+          <EscudoUpt className="h-14 w-14 rounded-xl" />
+          <div>
+            <p className="text-sm">© 2026 Universidad Politécnica Territorial "José Félix Ribas" • Sistema de Gestión Universitaria</p>
+            <p className="mt-1 text-xs">
+              <Link to="/privacidad" className="hover:underline">Privacidad</Link>
+              {' · '}
+              <Link to="/terminos" className="hover:underline">Términos de uso</Link>
+            </p>
+          </div>
+        </div>
       </footer>
     </div>
   )
