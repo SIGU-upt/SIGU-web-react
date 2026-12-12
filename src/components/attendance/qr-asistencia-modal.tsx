@@ -23,8 +23,11 @@ export function QrAsistenciaModal({ open, onOpenChange, claseId, nombreClase }: 
   const [segundosRestantes, setSegundosRestantes] = useState(0)
   const [error, setError] = useState(false)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const enVueloRef = useRef(false)
 
   const pedirToken = async () => {
+    if (enVueloRef.current) return
+    enVueloRef.current = true
     try {
       const res = await api.post<{ token: string; expiresIn: number }>(`/classes/${claseId}/open`)
       const vigenciaReal = res.data.expiresIn || 30
@@ -34,36 +37,39 @@ export function QrAsistenciaModal({ open, onOpenChange, claseId, nombreClase }: 
       setError(false)
     } catch {
       setError(true)
+    } finally {
+      enVueloRef.current = false
     }
   }
 
   useEffect(() => {
     if (!open) {
       setToken(null)
+      setSegundosRestantes(0)
       setError(false)
       if (timerRef.current) clearInterval(timerRef.current)
       return
     }
-    pedirToken()
+    void pedirToken()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, claseId])
 
   useEffect(() => {
     if (!open || !token) return
     timerRef.current = setInterval(() => {
-      setSegundosRestantes((s) => {
-        if (s <= 1) {
-          pedirToken()
-          return 0
-        }
-        return s - 1
-      })
+      setSegundosRestantes((s) => (s > 0 ? s - 1 : 0))
     }, 1000)
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, token])
+
+  useEffect(() => {
+    if (open && token && !error && segundosRestantes === 0) {
+      void pedirToken()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, token, error, segundosRestantes])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

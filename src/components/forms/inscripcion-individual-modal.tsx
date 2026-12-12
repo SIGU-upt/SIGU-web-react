@@ -82,7 +82,7 @@ export function InscripcionIndividualModal({
       }).catch(() => setAlumnos([]))
       return
     }
-    const numeros = [trayectoNumero, trayectoNumero + 1].filter((n) => n <= 4)
+    const numeros = [trayectoNumero, trayectoNumero + 1].filter((n) => n <= 6)
     Promise.all(numeros.map((n) => api.get('/users', { params: { ...baseParams, trayectoNumero: n } })))
       .then((responses) => {
         const vistos = new Set<string>()

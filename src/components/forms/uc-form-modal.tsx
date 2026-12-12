@@ -118,7 +118,7 @@ export function UCFormModal({ open, onOpenChange, onSubmit, initialData, isEditi
 
   useEffect(() => {
     if (!open) return
-    api.get('/trayectos').then((res) => {
+    api.get('/trayectos', { params: { limit: 200 } }).then((res) => {
       const list = res.data.data ?? res.data
       setTrayectoOptions(Array.isArray(list) ? list : [])
     }).catch(() => setTrayectoOptions([]))

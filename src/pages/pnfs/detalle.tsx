@@ -126,8 +126,8 @@ export function PnfDetallePage() {
     try {
       const [pnfRes, trayectosRes, seccionesRes] = await Promise.all([
         api.get(`/pnfs/${id}`),
-        api.get('/trayectos', { params: { pnfId: id } }),
-        api.get('/secciones', { params: { pnfId: id } }),
+        api.get('/trayectos', { params: { pnfId: id, limit: 200 } }),
+        api.get('/secciones', { params: { pnfId: id, limit: 200 } }),
       ])
       setPnf(pnfRes.data)
       const trayectosList = trayectosRes.data.data ?? trayectosRes.data

@@ -1,11 +1,9 @@
 import { useState } from "react"
-import { toast } from "sonner"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import api from "@/config/api"
-import { getErrorMessage } from "@/lib/errors"
 import type { PeriodoAcademico } from "@/types"
 
 interface CrearPeriodoRapidoModalProps {
@@ -48,8 +46,8 @@ export function CrearPeriodoRapidoModal({ open, sedePnfId, onOpenChange, onCreat
       limpiar()
       onOpenChange(false)
       onCreated(res.data)
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'No se pudo crear el período'))
+    } catch {
+      // El interceptor global de api.ts ya muestra el toast de error.
     } finally {
       setLoading(false)
     }

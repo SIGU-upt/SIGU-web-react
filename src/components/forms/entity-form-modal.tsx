@@ -88,7 +88,7 @@ export function EntityFormModal({
     if (!open) return
     const selectFields = visibleFields.filter((f) => f.type === 'select' && f.optionsEndpoint)
     selectFields.forEach((f) => {
-      api.get(f.optionsEndpoint!).then((res) => {
+      api.get(f.optionsEndpoint!, { params: { limit: 200 } }).then((res) => {
         const list = res.data.data ?? res.data
         setOptionsByField((prev) => ({ ...prev, [f.name]: Array.isArray(list) ? list : [] }))
       }).catch(() => setOptionsByField((prev) => ({ ...prev, [f.name]: [] })))
@@ -100,7 +100,14 @@ export function EntityFormModal({
     setError(null)
     try {
       for (const f of visibleFields) {
-        if (f.type === 'number') data[f.name] = Number(data[f.name])
+        if (f.type === 'number') {
+          const val = data[f.name]
+          if (val === '' || val === undefined || val === null) {
+            delete data[f.name]
+          } else {
+            data[f.name] = Number(val)
+          }
+        }
         if (f.type === 'date' && !data[f.name]) data[f.name] = undefined
       }
       await onSubmit(data)

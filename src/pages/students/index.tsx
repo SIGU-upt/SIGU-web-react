@@ -51,7 +51,7 @@ export function StudentsPage() {
   const [sedeFilter, setSedeFilter] = useState("")
   const [pnfFilter, setPnfFilter] = useState("") // guarda un pnfId (global, no una fila sede-PNF)
   const [search, setSearch] = useState(() => searchParams.get('q') ?? "")
-  const [debouncedSearch, setDebouncedSearch] = useState("")
+  const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get('q') ?? "")
   const [page, setPage] = useState(1)
   const [meta, setMeta] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 })
   const [orderBy, setOrderBy] = useState<'apellidos' | 'ci' | 'email'>('apellidos')
@@ -62,7 +62,7 @@ export function StudentsPage() {
     setPage(1)
   }
 
-  const isSuperadmin = user?.role === Role.SUPERADMIN
+  const isUnscoped = user?.role === Role.SUPERADMIN || user?.role === Role.AUDITOR
   const isRector = user?.role === Role.RECTOR
   const canEdit = user ? [Role.SUPERADMIN, Role.RECTOR, Role.COORDINADOR].includes(user.role) : false
   const canResetDevice = canEdit
@@ -84,20 +84,20 @@ export function StudentsPage() {
     }).catch(() => setSedePnfOptions([]))
   }, [])
 
-  // Opciones de sede (solo superadmin): sedes únicas derivadas de las sede-PNF.
-  const sedeOptions = isSuperadmin
+  // Opciones de sede (superadmin y auditor sin sede fija): sedes únicas derivadas de las sede-PNF.
+  const sedeOptions = isUnscoped
     ? opcionesDeSede(sedePnfOptions)
     : undefined
 
   // Opciones de PNF: filtro global por pnfId (deduplicado — ya hay un filtro
-  // de sede aparte) — para superadmin se limitan a la sede elegida; para
+  // de sede aparte) — para superadmin/auditor se limitan a la sede elegida; para
   // rector, el servidor ya devuelve solo las sede-PNF de su propia sede (R-3).
   const pnfOptions =
-    isSuperadmin || isRector
+    isUnscoped || isRector
       ? Array.from(
           new Map(
             sedePnfOptions
-              .filter((sp) => !isSuperadmin || !sedeFilter || sp.sedeId === sedeFilter)
+              .filter((sp) => !isUnscoped || !sedeFilter || sp.sedeId === sedeFilter)
               .map((sp) => [sp.pnfId, sp.pnf?.nombre ?? sp.pnfId]),
           ).entries(),
         )
@@ -116,7 +116,7 @@ export function StudentsPage() {
     try {
       const params: Record<string, string | number> = { role: 'ALUMNO', page, limit: 20, orderBy, orderDir }
       if (debouncedSearch) params.q = debouncedSearch
-      if (isSuperadmin && sedeFilter) params.sedeId = sedeFilter
+      if (isUnscoped && sedeFilter) params.sedeId = sedeFilter
       if (pnfFilter) params.pnfId = pnfFilter
       if (trayectoFilter) params.trayectoNumero = trayectoFilter
       const res = await api.get('/users', { params })
@@ -142,7 +142,7 @@ export function StudentsPage() {
       if (res.data.meta) setMeta(res.data.meta)
     } catch { setUsers([]) }
     finally { setLoading(false) }
-  }, [isSuperadmin, sedeFilter, pnfFilter, trayectoFilter, page, debouncedSearch, orderBy, orderDir])
+  }, [isUnscoped, sedeFilter, pnfFilter, trayectoFilter, page, debouncedSearch, orderBy, orderDir])
 
   useEffect(() => {
     fetchData()
@@ -194,7 +194,10 @@ export function StudentsPage() {
       const sedePnfId = data.sedePnfId ?? editingUser.sedePnfId
       if (sedePnfId) {
         try {
-          const periodoRes = await api.get('/periodos/activo', { params: { sedePnfId } })
+          const periodoRes = await api.get('/periodos/activo', {
+            params: { sedePnfId },
+            silentStatuses: [404],
+          })
           const periodo = periodoRes.data
           await api.post('/matriculas', {
             alumnoId: editingUser.id,
@@ -230,7 +233,7 @@ export function StudentsPage() {
   const handleExport = async () => {
     const params: Record<string, string> = { role: 'ALUMNO' }
     if (debouncedSearch) params.q = debouncedSearch
-    if (isSuperadmin && sedeFilter) params.sedeId = sedeFilter
+    if (isUnscoped && sedeFilter) params.sedeId = sedeFilter
     if (pnfFilter) params.pnfId = pnfFilter
     if (trayectoFilter) params.trayectoNumero = trayectoFilter
     await downloadExportedFile('/export/usuarios', params, 'estudiantes.xlsx')
@@ -267,7 +270,7 @@ export function StudentsPage() {
         onTrayectoFilterChange={handleTrayectoFilterChange}
         sedeOptions={sedeOptions}
         sedeFilter={sedeFilter}
-        onSedeFilterChange={isSuperadmin ? handleSedeFilterChange : undefined}
+        onSedeFilterChange={isUnscoped ? handleSedeFilterChange : undefined}
         pnfOptions={pnfOptions}
         pnfFilter={pnfFilter}
         onPnfFilterChange={handlePnfFilterChange}

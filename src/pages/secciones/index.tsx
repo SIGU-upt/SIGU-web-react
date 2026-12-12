@@ -33,7 +33,7 @@ export function SeccionesPage() {
   const [data, setData] = useState<Seccion[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState(() => searchParams.get('q') ?? "")
-  const [debouncedSearch, setDebouncedSearch] = useState("")
+  const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get('q') ?? "")
   const [total, setTotal] = useState(0)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Seccion | null>(null)

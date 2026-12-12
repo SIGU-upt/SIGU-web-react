@@ -7,7 +7,6 @@ import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
 import api from "@/config/api"
 import { downloadExportedFile } from "@/lib/export"
-import { getErrorMessage } from "@/lib/errors"
 import { hoyLocal } from "@/lib/fecha"
 
 const FRASE_CONFIRMACION = "RESTAURAR TODO"
@@ -29,8 +28,8 @@ export function RespaldoTab() {
     try {
       await downloadExportedFile("/backup/export", undefined, `backup_sigu_${hoyISO()}.json`)
       toast.success("Respaldo JSON descargado")
-    } catch (err) {
-      toast.error(getErrorMessage(err, "No se pudo exportar el respaldo"))
+    } catch {
+      // El interceptor global de api.ts ya muestra el toast con el detalle del error.
     } finally {
       setExportando(null)
     }
@@ -41,8 +40,8 @@ export function RespaldoTab() {
     try {
       await downloadExportedFile("/backup/export-sql", undefined, `backup_sigu_${hoyISO()}.sql`)
       toast.success("Respaldo SQL descargado")
-    } catch (err) {
-      toast.error(getErrorMessage(err, "pg_dump no está disponible en este servidor. Use el respaldo JSON."))
+    } catch {
+      // El interceptor global de api.ts ya muestra el toast con el detalle del error.
     } finally {
       setExportando(null)
     }
@@ -57,8 +56,7 @@ export function RespaldoTab() {
       // a que se suba un respaldo de hasta 200MB para nada.
       try {
         await api.post("/backup/verify-password", { password })
-      } catch (err) {
-        toast.error(getErrorMessage(err, "Contraseña incorrecta"))
+      } catch {
         return
       }
 
@@ -73,8 +71,8 @@ export function RespaldoTab() {
       setArchivo(null)
       setConfirmacion("")
       setPassword("")
-    } catch (err) {
-      toast.error(getErrorMessage(err, "No se pudo restaurar el respaldo"))
+    } catch {
+      // El interceptor global de api.ts ya muestra el toast con el detalle del error.
     } finally {
       setRestaurando(false)
     }

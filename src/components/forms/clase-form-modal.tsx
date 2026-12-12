@@ -30,10 +30,10 @@ export interface ClaseFormData {
   ucId: string
   docenteId: string
   nombreGrupo: string
-  diaSemana: string
-  horaInicio: string
-  horaFin: string
-  aula: string
+  diaSemana?: string
+  horaInicio?: string
+  horaFin?: string
+  aula?: string
 }
 
 // Formulario interno: el grupo 1 son los mismos campos de siempre; "dividir"
@@ -270,25 +270,26 @@ export function ClaseFormModal({
     setLoading(true)
     setError(null)
     try {
+      const opcional = (v?: string) => (v && v.trim() ? v.trim() : undefined)
       const grupo1: ClaseFormData = {
         ucId: data.ucId,
         docenteId: data.docenteId,
-        nombreGrupo: data.nombreGrupo,
-        diaSemana: data.diaSemana,
-        horaInicio: data.horaInicio,
-        horaFin: data.horaFin,
-        aula: data.aula,
+        nombreGrupo: data.nombreGrupo.trim(),
+        diaSemana: opcional(data.diaSemana),
+        horaInicio: opcional(data.horaInicio),
+        horaFin: opcional(data.horaFin),
+        aula: opcional(data.aula),
       }
       const grupos: ClaseFormData[] = [grupo1]
       if (!isEditing && data.dividir) {
         grupos.push({
           ucId: data.ucId,
           docenteId: data.docenteId2,
-          nombreGrupo: data.nombreGrupo2,
-          diaSemana: data.diaSemana2,
-          horaInicio: data.horaInicio2,
-          horaFin: data.horaFin2,
-          aula: data.aula2,
+          nombreGrupo: data.nombreGrupo2.trim(),
+          diaSemana: opcional(data.diaSemana2),
+          horaInicio: opcional(data.horaInicio2),
+          horaFin: opcional(data.horaFin2),
+          aula: opcional(data.aula2),
         })
       }
       await onSubmit(grupos)

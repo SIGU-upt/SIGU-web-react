@@ -48,8 +48,8 @@ export function SedeDetallePage() {
     try {
       const [sedeRes, sedePnfRes, seccionesRes] = await Promise.all([
         api.get(`/sedes/${id}`),
-        api.get('/sede-pnf', { params: { sedeId: id } }),
-        api.get('/secciones', { params: { sedeId: id } }),
+        api.get('/sede-pnf', { params: { sedeId: id, limit: 200 } }),
+        api.get('/secciones', { params: { sedeId: id, limit: 200 } }),
       ])
       setSede(sedeRes.data)
       setSedePnfs(sedePnfRes.data.data ?? sedePnfRes.data ?? [])

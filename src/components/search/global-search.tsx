@@ -38,9 +38,9 @@ interface Resultado {
 // se entra a hacerlas (una sección, un PNF puntual), no directo a la acción.
 const ACCIONES_EXTRA = [
   { id: 'exportar-horario', nombre: 'Exportar horario', path: '/secciones', icono: Download, roles: [Role.SUPERADMIN, Role.RECTOR, Role.COORDINADOR, Role.AUDITOR] },
-  { id: 'importar-horario', nombre: 'Importar horario', path: '/secciones', icono: Upload, roles: [Role.SUPERADMIN, Role.RECTOR, Role.COORDINADOR, Role.AUDITOR] },
-  { id: 'generar-estructura', nombre: 'Generar estructura (trayectos de un PNF)', path: '/pnfs', icono: Wand2, roles: [Role.SUPERADMIN, Role.RECTOR] },
-  { id: 'generar-periodos', nombre: 'Generar períodos académicos', path: '/configuracion', icono: Calendar, roles: [Role.SUPERADMIN, Role.RECTOR, Role.COORDINADOR, Role.AUDITOR] },
+  { id: 'importar-horario', nombre: 'Importar horario', path: '/secciones', icono: Upload, roles: [Role.SUPERADMIN, Role.RECTOR, Role.COORDINADOR] },
+  { id: 'generar-estructura', nombre: 'Generar estructura (trayectos de un PNF)', path: '/configuracion', icono: Wand2, roles: [Role.SUPERADMIN, Role.RECTOR] },
+  { id: 'generar-periodos', nombre: 'Generar períodos académicos', path: '/configuracion', icono: Calendar, roles: [Role.SUPERADMIN, Role.RECTOR, Role.COORDINADOR] },
   { id: 'respaldo', nombre: 'Respaldo de la base de datos', path: '/configuracion', icono: DatabaseBackup, roles: [Role.SUPERADMIN] },
 ]
 
