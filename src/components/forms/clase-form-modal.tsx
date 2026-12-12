@@ -103,33 +103,41 @@ function useHorariosOcupados(
   excludeClaseId?: string,
 ): ClaseOcupada[] {
   const [ocupados, setOcupados] = useState<ClaseOcupada[]>([])
+  const aulaLimpia = aula.trim()
   useEffect(() => {
     if (!activo || !diaSemana || !docenteId) {
       setOcupados([])
       return
     }
     let cancelado = false
-    const pedidos = [api.get('/clases', { params: { diaSemana, docenteId, limit: 100 } })]
-    if (aula) {
-      pedidos.push(api.get('/clases', { params: { diaSemana, aula, limit: 100 } }))
-    }
-    Promise.all(pedidos).then((responses) => {
-      if (cancelado) return
-      const vistos = new Set<string>()
-      const lista: ClaseOcupada[] = []
-      for (const res of responses) {
-        const data = res.data.data ?? res.data
-        for (const c of Array.isArray(data) ? data : []) {
-          if (c.id === excludeClaseId || vistos.has(c.id)) continue
-          if (!c.horaInicio || !c.horaFin) continue
-          vistos.add(c.id)
-          lista.push({ horaInicio: normalizeTime(c.horaInicio), horaFin: normalizeTime(c.horaFin) })
-        }
+    // Debounce breve cuando hay texto en `aula` para no disparar un request en
+    // cada tecla tecleada ni saturar el rate-limit.
+    const timer = window.setTimeout(() => {
+      const pedidos = [api.get('/clases', { params: { diaSemana, docenteId, limit: 100 } })]
+      if (aulaLimpia) {
+        pedidos.push(api.get('/clases', { params: { diaSemana, aula: aulaLimpia, limit: 100 } }))
       }
-      setOcupados(lista)
-    }).catch(() => { if (!cancelado) setOcupados([]) })
-    return () => { cancelado = true }
-  }, [activo, diaSemana, docenteId, aula, excludeClaseId])
+      Promise.all(pedidos).then((responses) => {
+        if (cancelado) return
+        const vistos = new Set<string>()
+        const lista: ClaseOcupada[] = []
+        for (const res of responses) {
+          const data = res.data.data ?? res.data
+          for (const c of Array.isArray(data) ? data : []) {
+            if (c.id === excludeClaseId || vistos.has(c.id)) continue
+            if (!c.horaInicio || !c.horaFin) continue
+            vistos.add(c.id)
+            lista.push({ horaInicio: normalizeTime(c.horaInicio), horaFin: normalizeTime(c.horaFin) })
+          }
+        }
+        setOcupados(lista)
+      }).catch(() => { if (!cancelado) setOcupados([]) })
+    }, aulaLimpia ? 350 : 0)
+    return () => {
+      cancelado = true
+      window.clearTimeout(timer)
+    }
+  }, [activo, diaSemana, docenteId, aulaLimpia, excludeClaseId])
   return ocupados
 }
 
