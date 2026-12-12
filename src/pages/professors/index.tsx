@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { ProfessorsTable } from "@/components/tables/professors-table"
 import { UserFormModal, type UserFormData } from "@/components/forms/user-form-modal"
 import { ConfirmDeleteModal } from "@/components/forms/confirm-delete-modal"
+import { ImpactoBorradoModal } from "@/components/forms/impacto-borrado-modal"
 import api from "@/config/api"
 import { normalizarCi } from "@/lib/validators"
 import { opcionesDeSede } from "@/lib/opciones-sede"
@@ -182,9 +183,9 @@ export function ProfessorsPage() {
     await fetchData()
   }
 
-  const handleDelete = async () => {
+  const handleDelete = async (force: boolean) => {
     if (!deletingUser) return
-    await api.delete(`/users/${deletingUser.id}`)
+    await api.delete(`/users/${deletingUser.id}`, { params: force ? { force: true } : undefined })
     await fetchData()
   }
 
@@ -254,13 +255,16 @@ export function ProfessorsPage() {
         isEditing={!!editingUser}
       />
 
-      <ConfirmDeleteModal
-        open={!!deletingUser}
-        onOpenChange={(v) => { if (!v) setDeletingUser(null) }}
-        onConfirm={handleDelete}
-        title="Deshabilitar Docente"
-        description={`¿Está seguro de deshabilitar a ${deletingUser?.name}?`}
-      />
+      {deletingUser && (
+        <ImpactoBorradoModal
+          open
+          onOpenChange={(v) => { if (!v) setDeletingUser(null) }}
+          endpoint="/users"
+          itemId={deletingUser.id}
+          itemLabel={`al docente "${deletingUser.name}"`}
+          onConfirm={handleDelete}
+        />
+      )}
 
       <ConfirmDeleteModal
         open={!!resettingDeviceUser}

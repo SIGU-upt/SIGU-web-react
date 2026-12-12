@@ -15,7 +15,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { ClaseFormModal, type ClaseFormData } from "@/components/forms/clase-form-modal"
 import { InscripcionIndividualModal } from "@/components/forms/inscripcion-individual-modal"
 import { RepartoGrupoModal } from "@/components/forms/reparto-grupo-modal"
-import { ConfirmDeleteModal } from "@/components/forms/confirm-delete-modal"
+import { ImpactoBorradoModal } from "@/components/forms/impacto-borrado-modal"
 import { CrearPeriodoRapidoModal } from "@/components/forms/crear-periodo-rapido-modal"
 import { DetailPageSkeleton } from "@/components/ui/detail-page-skeleton"
 import { ImportModal } from "@/components/dashboard/import-modal"
@@ -291,9 +291,9 @@ export function SeccionDetallePage() {
     return res.data
   }
 
-  const handleDelete = async () => {
+  const handleDelete = async (force: boolean) => {
     if (!deleting) return
-    await api.delete(`/clases/${deleting.id}`)
+    await api.delete(`/clases/${deleting.id}`, { params: force ? { force: true } : undefined })
     await refreshClases()
   }
 
@@ -729,13 +729,16 @@ export function SeccionDetallePage() {
         trayectoNumero={seccion.trayecto?.numero}
       />
 
-      <ConfirmDeleteModal
-        open={!!deleting}
-        onOpenChange={(v) => { if (!v) setDeleting(null) }}
-        onConfirm={handleDelete}
-        title="Deshabilitar Clase"
-        description={`¿Deshabilitar la clase "${deleting?.unidadCurricular?.nombre} (${deleting?.nombreGrupo})"?`}
-      />
+      {deleting && (
+        <ImpactoBorradoModal
+          open
+          onOpenChange={(v) => { if (!v) setDeleting(null) }}
+          endpoint="/clases"
+          itemId={deleting.id}
+          itemLabel={`la clase "${deleting.unidadCurricular?.nombre ?? 'Clase'} (${deleting.nombreGrupo})"`}
+          onConfirm={handleDelete}
+        />
+      )}
 
       <Dialog open={!!suspendingClase} onOpenChange={(v) => { if (!v) setSuspendingClase(null) }}>
         <DialogContent>
