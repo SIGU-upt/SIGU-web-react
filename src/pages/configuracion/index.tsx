@@ -51,7 +51,7 @@ interface EntityConfig {
 const entityConfigs: Record<string, EntityConfig> = {
   sedes: {
     title: 'Sedes', icon: <Building className="h-5 w-5" />, endpoint: '/sedes',
-    editRoles: [Role.SUPERADMIN, Role.RECTOR],
+    editRoles: [Role.SUPERADMIN],
     impactoBorrado: true,
     confirmarNombre: true,
     // Fase 5B (§9.7): la fila lleva al detalle agregado de la sede — PNF que
@@ -155,7 +155,7 @@ function CrudTabWithModals({ config }: { config: EntityConfig }) {
   const fetchData = useCallback(async () => {
     setLoading(true)
     try {
-      const params: Record<string, string> = {}
+      const params: Record<string, string | number> = { limit: 200 }
       if (debouncedSearch && config.searchable !== false) params.q = debouncedSearch
       const res = await api.get(config.endpoint, { params })
       const list = res.data.data ?? res.data

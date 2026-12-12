@@ -22,7 +22,7 @@ import { ImportModal } from "@/components/dashboard/import-modal"
 import { WeeklyScheduleGrid, type ScheduleGridEntry } from "@/components/schedule/weekly-schedule-grid"
 import { useAuth } from "@/contexts/AuthContext"
 import { useBreadcrumbContext } from "@/contexts/BreadcrumbContext"
-import { getErrorMessage, getErrorStatus } from "@/lib/errors"
+import { getErrorMessage } from "@/lib/errors"
 import { Role, type Seccion, type Clase, type PeriodoAcademico, type AlumnoCohorte, type Inscripcion, type ClaseSuspendida } from "@/types"
 import api from "@/config/api"
 import { downloadExportedFile } from "@/lib/export"
@@ -94,7 +94,7 @@ export function SeccionDetallePage() {
   // agrega aquí un filtro que el backend no soporta.
   const fetchInscripcionesYSuspensiones = useCallback(async (clasesArr: Clase[]) => {
     const [inscripcionesRes, suspensionesRes] = await Promise.all([
-      Promise.all(clasesArr.map((c) => api.get('/inscripciones', { params: { claseId: c.id } }))),
+      Promise.all(clasesArr.map((c) => api.get('/inscripciones', { params: { claseId: c.id, limit: 200 } }))),
       Promise.all(clasesArr.map((c) => api.get(`/clases/${c.id}/suspensiones`))),
     ])
 
@@ -119,13 +119,13 @@ export function SeccionDetallePage() {
   // cambian la lista de clases en sí.
   const refreshClases = useCallback(async () => {
     if (!id) return
-    const clasesRes = await api.get('/clases', { params: { seccionId: id } })
+    const clasesRes = await api.get('/clases', { params: { seccionId: id, limit: 200 } })
     const clasesList: Clase[] = clasesRes.data.data ?? clasesRes.data
     const clasesArr = Array.isArray(clasesList) ? clasesList : []
     setClases(clasesArr)
     await fetchInscripcionesYSuspensiones(clasesArr)
     if (seccion) {
-      const trayectoRes = await api.get('/clases', { params: { trayectoId: seccion.trayectoId, sedePnfId: seccion.sedePnfId } })
+      const trayectoRes = await api.get('/clases', { params: { trayectoId: seccion.trayectoId, sedePnfId: seccion.sedePnfId, limit: 200 } })
       const trayectoList: Clase[] = trayectoRes.data.data ?? trayectoRes.data
       setClasesDelTrayecto(Array.isArray(trayectoList) ? trayectoList : [])
     }
@@ -137,7 +137,7 @@ export function SeccionDetallePage() {
     try {
       const [seccionRes, clasesRes] = await Promise.all([
         api.get(`/secciones/${id}`),
-        api.get('/clases', { params: { seccionId: id } }),
+        api.get('/clases', { params: { seccionId: id, limit: 200 } }),
       ])
       const seccionData: Seccion = seccionRes.data
       setSeccion(seccionData)
@@ -146,8 +146,8 @@ export function SeccionDetallePage() {
       setClases(clasesArr)
 
       const [matriculaRes, trayectoRes] = await Promise.all([
-        api.get('/matriculas', { params: { sedePnfId: seccionData.sedePnfId, trayectoId: seccionData.trayectoId, activa: true } }),
-        api.get('/clases', { params: { trayectoId: seccionData.trayectoId, sedePnfId: seccionData.sedePnfId } }),
+        api.get('/matriculas', { params: { sedePnfId: seccionData.sedePnfId, trayectoId: seccionData.trayectoId, activa: true, limit: 200 } }),
+        api.get('/clases', { params: { trayectoId: seccionData.trayectoId, sedePnfId: seccionData.sedePnfId, limit: 200 } }),
         fetchInscripcionesYSuspensiones(clasesArr),
       ])
 
@@ -159,15 +159,15 @@ export function SeccionDetallePage() {
       // Llamada aislada: un 404 de "sin período activo" es un caso válido (2 de 3
       // sede-PNF no tienen ninguno) y no debe tumbar el resto de la sección.
       try {
-        const periodoRes = await api.get('/periodos/activo', { params: { sedePnfId: seccionData.sedePnfId } })
+        const periodoRes = await api.get('/periodos/activo', {
+          params: { sedePnfId: seccionData.sedePnfId },
+          silentStatuses: [404],
+        })
         const periodo: PeriodoAcademico = periodoRes.data
         setPeriodoActivo(periodo)
         periodo.advertencias?.forEach((a) => toast.warning(a))
-      } catch (periodoErr) {
+      } catch {
         setPeriodoActivo(null)
-        if (getErrorStatus(periodoErr) !== 404) {
-          toast.error('No se pudo cargar el período académico activo.')
-        }
       }
     } catch {
       setSeccion(null)
@@ -326,8 +326,8 @@ export function SeccionDetallePage() {
       })
       setResultado(res.data)
       await fetchInscripcionesYSuspensiones(clases)
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'No se pudo inscribir la matrícula.'))
+    } catch {
+      // El interceptor global de api.ts ya muestra el toast de error.
     } finally {
       setInscribiendo(false)
     }

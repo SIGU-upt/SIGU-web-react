@@ -43,7 +43,7 @@ export function ProfessorsPage() {
   const [sedeFilter, setSedeFilter] = useState("")
   const [pnfFilter, setPnfFilter] = useState("") // guarda un pnfId (global, no una fila sede-PNF)
   const [search, setSearch] = useState(() => searchParams.get('q') ?? "")
-  const [debouncedSearch, setDebouncedSearch] = useState("")
+  const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get('q') ?? "")
   const [page, setPage] = useState(1)
   const [meta, setMeta] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 })
   const [orderBy, setOrderBy] = useState<'apellidos' | 'ci' | 'email'>('apellidos')

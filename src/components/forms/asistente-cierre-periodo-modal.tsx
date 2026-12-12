@@ -109,11 +109,19 @@ export function AsistenteCierrePeriodoModal({ open, onOpenChange, onDone }: Asis
     setLoadingAfectados(true)
     setStep(2)
     try {
-      const res = await api.get('/matriculas', {
-        params: { sedePnfId, trayectoId: trayectoOrigenId, activa: true, limit: 200 },
-      })
-      const list = res.data.data ?? res.data
-      setAlumnosAfectados(Array.isArray(list) ? list : [])
+      const todas: AlumnoCohorte[] = []
+      let page = 1
+      let totalPages = 1
+      do {
+        const res = await api.get('/matriculas', {
+          params: { sedePnfId, trayectoId: trayectoOrigenId, activa: true, limit: 200, page },
+        })
+        const list = res.data.data ?? res.data
+        if (Array.isArray(list)) todas.push(...list)
+        totalPages = res.data.meta?.totalPages ?? 1
+        page += 1
+      } while (page <= totalPages)
+      setAlumnosAfectados(todas)
     } catch (err) {
       setError(getErrorMessage(err, 'No se pudo calcular el impacto'))
       setAlumnosAfectados([])

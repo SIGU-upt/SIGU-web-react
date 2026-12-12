@@ -175,7 +175,7 @@ export function ReportesPage() {
     setClaseOptions([])
     if (!claseTrayectoId) return
     setClaseOptionsLoading(true)
-    api.get('/clases', { params: { trayectoNumero: claseTrayectoId } }).then((res) => {
+    api.get('/clases', { params: { trayectoNumero: claseTrayectoId, limit: 200 } }).then((res) => {
       const list = res.data.data ?? res.data
       setClaseOptions(Array.isArray(list) ? list : [])
     }).catch(() => setClaseOptions([]))

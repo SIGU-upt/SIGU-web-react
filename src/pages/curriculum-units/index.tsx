@@ -48,11 +48,11 @@ export function CurriculumUnitsPage() {
 
   const fetchData = useCallback(async () => {
     try {
-      const res = await api.get('/unidades-curriculares')
+      const res = await api.get('/unidades-curriculares', { params: { limit: 200 } })
       const list = res.data.data ?? res.data
       setData((Array.isArray(list) ? list : []).map((uc: UnidadCurricular) => ({
         id: uc.id,
-        code: `UC-${uc.nombre.substring(0, 3).toUpperCase()}`,
+        code: uc.codigo || uc.catalogo?.codigo || `UC-${uc.nombre.substring(0, 3).toUpperCase()}`,
         name: uc.nombre,
         trayecto: uc.trayecto?.nombre ?? '—',
         pnf: uc.trayecto?.pnf?.nombre ?? '—',

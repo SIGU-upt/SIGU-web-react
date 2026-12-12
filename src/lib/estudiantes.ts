@@ -25,7 +25,10 @@ export async function crearEstudiante(data: UserFormData, sedePnfIdPorDefecto?: 
   let periodoFaltanteSedePnfId: string | undefined
   if (trayectoId && sedePnfId) {
     try {
-      const periodoRes = await api.get('/periodos/activo', { params: { sedePnfId } })
+      const periodoRes = await api.get('/periodos/activo', {
+        params: { sedePnfId },
+        silentStatuses: [404],
+      })
       const periodo = periodoRes.data
       await api.post('/matriculas', {
         alumnoId: res.data.id,
