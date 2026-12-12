@@ -36,13 +36,12 @@ interface ImpactoBorradoModalProps {
 const normalizar = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase()
 
 /**
- * Antes de borrar Sede/PNF/Sede-PNF (los únicos recursos con cascada y
- * GET :id/impacto-borrado en el backend), muestra cuánto se arrastraría:
- * lo "estructural" (secciones, clases, inscripciones...) se borra siempre
- * en cascada; lo de "datos con historial" (asistencias, suspensiones)
- * bloquea el borrado salvo que se marque forzar — mismo criterio que ya
- * aplica el backend (`assertBorradoPermitido`), mostrado aquí en vez de
- * solo como un 409 genérico.
+ * Antes de deshabilitar recursos con cascada y `GET :id/impacto-borrado`
+ * (Sede, PNF, Sede-PNF, Trayecto, Unidad Curricular, Sección, Clase y Usuario),
+ * muestra cuánto se arrastraría: lo "estructural" se deshabilita en cascada y
+ * los "datos con historial" (asistencias, suspensiones) bloquean el borrado
+ * salvo que el SUPERADMIN marque forzar (`?force=true`), igual que en el
+ * backend (`assertBorradoPermitido`).
  */
 export function ImpactoBorradoModal({ open, onOpenChange, endpoint, itemId, itemLabel, onConfirm, confirmarEscribiendo }: ImpactoBorradoModalProps) {
   const [escrito, setEscrito] = useState("")

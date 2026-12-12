@@ -16,6 +16,7 @@ import { PageHeader } from "@/components/ui/page-header"
 import { PaginationControls } from "@/components/ui/pagination-controls"
 import { EntityFormModal, type EntityField, type FormValues } from "@/components/forms/entity-form-modal"
 import { ConfirmDeleteModal } from "@/components/forms/confirm-delete-modal"
+import { ImpactoBorradoModal } from "@/components/forms/impacto-borrado-modal"
 import { UCFormModal } from "@/components/forms/uc-form-modal"
 import { ReplicarUcModal } from "@/components/forms/replicar-uc-modal"
 import { toast } from "sonner"
@@ -192,9 +193,9 @@ export function PnfDetallePage() {
     await api.patch(`/trayectos/${editingTrayecto.id}`, data)
     await fetchData()
   }
-  const handleDeleteTrayecto = async () => {
+  const handleDeleteTrayecto = async (force: boolean) => {
     if (!deletingTrayecto) return
-    await api.delete(`/trayectos/${deletingTrayecto.id}`)
+    await api.delete(`/trayectos/${deletingTrayecto.id}`, { params: force ? { force: true } : undefined })
     toast.success('Trayecto deshabilitado.')
     await fetchData()
   }
@@ -530,13 +531,16 @@ export function PnfDetallePage() {
         initialData={editingTrayecto ?? undefined}
         isEditing={!!editingTrayecto}
       />
-      <ConfirmDeleteModal
-        open={!!deletingTrayecto}
-        onOpenChange={(v) => { if (!v) setDeletingTrayecto(null) }}
-        onConfirm={handleDeleteTrayecto}
-        title="Deshabilitar Trayecto"
-        description={`¿Deshabilitar "${deletingTrayecto?.nombre}"? Arrastra sus tramos, unidades curriculares, secciones y clases.`}
-      />
+      {deletingTrayecto && (
+        <ImpactoBorradoModal
+          open
+          onOpenChange={(v) => { if (!v) setDeletingTrayecto(null) }}
+          endpoint="/trayectos"
+          itemId={deletingTrayecto.id}
+          itemLabel={`el trayecto "${deletingTrayecto.nombre}"`}
+          onConfirm={handleDeleteTrayecto}
+        />
+      )}
 
       <EntityFormModal
         open={tramoModalOpen}

@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/ui/page-header"
 import { SortableTableHead } from "@/components/ui/sortable-table-head"
 import type { SortState } from "@/hooks/use-sortable-data"
 import { SeccionFormModal, type SeccionFormData } from "@/components/forms/seccion-form-modal"
-import { ConfirmDeleteModal } from "@/components/forms/confirm-delete-modal"
+import { ImpactoBorradoModal } from "@/components/forms/impacto-borrado-modal"
 import { useAuth } from "@/contexts/AuthContext"
 import { Role, type Seccion, type SedePnf, type Trayecto, type Turno } from "@/types"
 import api from "@/config/api"
@@ -141,9 +141,9 @@ export function SeccionesPage() {
     await fetchData()
   }
 
-  const handleDelete = async () => {
+  const handleDelete = async (force: boolean) => {
     if (!deleting) return
-    await api.delete(`/secciones/${deleting.id}`)
+    await api.delete(`/secciones/${deleting.id}`, { params: force ? { force: true } : undefined })
     await fetchData()
   }
 
@@ -338,13 +338,16 @@ export function SeccionesPage() {
         isEditing={!!editing}
       />
 
-      <ConfirmDeleteModal
-        open={!!deleting}
-        onOpenChange={(v) => { if (!v) setDeleting(null) }}
-        onConfirm={handleDelete}
-        title="Deshabilitar Sección"
-        description={`¿Deshabilitar la sección "${deleting?.codigo}"?`}
-      />
+      {deleting && (
+        <ImpactoBorradoModal
+          open
+          onOpenChange={(v) => { if (!v) setDeleting(null) }}
+          endpoint="/secciones"
+          itemId={deleting.id}
+          itemLabel={`la sección "${deleting.codigo}"`}
+          onConfirm={handleDelete}
+        />
+      )}
     </div>
   )
 }

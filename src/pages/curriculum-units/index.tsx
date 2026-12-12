@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect } from "react"
 import { CurriculumUnitsTable } from "@/components/tables/curriculum-units-table"
 import { UCFormModal } from "@/components/forms/uc-form-modal"
 import { ReplicarUcModal } from "@/components/forms/replicar-uc-modal"
-import { ConfirmDeleteModal } from "@/components/forms/confirm-delete-modal"
+import { ImpactoBorradoModal } from "@/components/forms/impacto-borrado-modal"
 import api from "@/config/api"
 import { useAuth } from "@/contexts/AuthContext"
 import { Role, type UnidadCurricular } from "@/types"
@@ -87,9 +87,9 @@ export function CurriculumUnitsPage() {
     await fetchData()
   }
 
-  const handleDelete = async () => {
+  const handleDelete = async (force: boolean) => {
     if (!deleting) return
-    await api.delete(`/unidades-curriculares/${deleting._raw.id}`)
+    await api.delete(`/unidades-curriculares/${deleting._raw.id}`, { params: force ? { force: true } : undefined })
     await fetchData()
   }
 
@@ -125,13 +125,16 @@ export function CurriculumUnitsPage() {
         onDone={fetchData}
       />
 
-      <ConfirmDeleteModal
-        open={!!deleting}
-        onOpenChange={(v) => { if (!v) setDeleting(null) }}
-        onConfirm={handleDelete}
-        title="Deshabilitar U.C"
-        description={`¿Está seguro de deshabilitar "${deleting?.name}"?`}
-      />
+      {deleting && (
+        <ImpactoBorradoModal
+          open
+          onOpenChange={(v) => { if (!v) setDeleting(null) }}
+          endpoint="/unidades-curriculares"
+          itemId={deleting._raw.id}
+          itemLabel={`la unidad curricular "${deleting.name}"`}
+          onConfirm={handleDelete}
+        />
+      )}
     </div>
   )
 }

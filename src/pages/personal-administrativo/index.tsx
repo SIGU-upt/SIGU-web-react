@@ -14,6 +14,7 @@ import { useSortableData } from "@/hooks/use-sortable-data"
 import { PageHeader } from "@/components/ui/page-header"
 import { AdminUserFormModal, type AdminUserFormData } from "@/components/forms/admin-user-form-modal"
 import { ConfirmDeleteModal } from "@/components/forms/confirm-delete-modal"
+import { ImpactoBorradoModal } from "@/components/forms/impacto-borrado-modal"
 import { useAuth } from "@/contexts/AuthContext"
 import { Role, type User, type Sede, type SedePnf } from "@/types"
 import api from "@/config/api"
@@ -159,9 +160,9 @@ export function PersonalAdministrativoPage() {
     await fetchData()
   }
 
-  const handleDelete = async () => {
+  const handleDelete = async (force: boolean) => {
     if (!deleting) return
-    await api.delete(`/users/${deleting.id}`)
+    await api.delete(`/users/${deleting.id}`, { params: force ? { force: true } : undefined })
     await fetchData()
   }
 
@@ -357,13 +358,16 @@ export function PersonalAdministrativoPage() {
         isEditing={!!editing}
       />
 
-      <ConfirmDeleteModal
-        open={!!deleting}
-        onOpenChange={(v) => { if (!v) setDeleting(null) }}
-        onConfirm={handleDelete}
-        title="Deshabilitar Usuario"
-        description={`¿Deshabilitar a "${deleting?.nombreCompleto}"?`}
-      />
+      {deleting && (
+        <ImpactoBorradoModal
+          open
+          onOpenChange={(v) => { if (!v) setDeleting(null) }}
+          endpoint="/users"
+          itemId={deleting.id}
+          itemLabel={`al usuario "${deleting.nombreCompleto}"`}
+          onConfirm={handleDelete}
+        />
+      )}
 
       <ConfirmDeleteModal
         open={!!resettingDevice}
